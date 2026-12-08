@@ -29,6 +29,10 @@ function getBusinessDate(date = new Date()) {
 export default function App() {
   const [sessionReady, setSessionReady] = useState(false);
   const [authorized, setAuthorized] = useState(false);
+  const [userRole, setUserRole] = useState<'owner'|'staff'|null>(null);
+  const [staffEmail, setStaffEmail] = useState('');
+  const [staffRows, setStaffRows] = useState<any[]>([]);
+  const [staffLoading, setStaffLoading] = useState(false);
   const [email, setEmail] = useState('bunpophyd@gmail.com');
   const [password, setPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
@@ -67,9 +71,10 @@ export default function App() {
   async function checkAdmin() {
     if (!supabase) { setSessionReady(true); return; }
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setAuthorized(false); setSessionReady(true); return; }
-    const { data, error } = await supabase.from('bunpop_admins').select('user_id').eq('user_id', user.id).maybeSingle();
+    if (!user) { setAuthorized(false); setUserRole(null); setSessionReady(true); return; }
+    const { data, error } = await supabase.from('bunpop_admins').select('user_id,role').eq('user_id', user.id).maybeSingle();
     setAuthorized(!error && !!data);
+    setUserRole(data?.role === 'owner' ? 'owner' : data ? 'staff' : null);
     setSessionReady(true);
     if (error) setAuthError('Could not verify admin access. Please try again.');
   }
@@ -78,7 +83,7 @@ export default function App() {
     if (!supabase) { setSessionReady(true); return; }
     checkAdmin();
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!session) { setAuthorized(false); setSessionReady(true); }
+      if (!session) { setAuthorized(false); setUserRole(null); setSessionReady(true); }
       else { setSessionReady(false); setTimeout(() => { checkAdmin(); }, 0); }
     });
     return () => subscription.unsubscribe();
@@ -98,6 +103,7 @@ export default function App() {
     if (!supabase) return;
     await supabase.auth.signOut();
     setAuthorized(false);
+    setUserRole(null);
     setTab('order');
   }
 
@@ -162,7 +168,48 @@ export default function App() {
     finally { setDashBusy(false); }
   }
 
-  useEffect(() => { if (tab === 'dashboard' && authorized) loadDashboard(); if (tab === 'orders' && authorized) loadOrders(); if(tab==='expenses' && authorized) loadExpenses(); if(tab==='reports' && authorized) loadReport(); }, [tab, authorized, orderDate]);
+  useEffect(() => { if (tab === 'dashboard' && authorized) loadDashboard(); if (tab === 'orders' && authorized) loadOrders(); if(tab==='expenses' && authorized) loadExpenses(); if(tab==='reports' && authorized) loadReport(); if(tab==='users' && userRole==='owner') loadStaff(); }, [tab, authorized, orderDate, userRole]);
+
+  async function loadStaff() {
+    if (!supabase || userRole !== 'owner') return;
+    setStaffLoading(true);
+    const { data, error } = await supabase.rpc('owner_list_bunpop_staff');
+    if (error) setMsg('Could not load staff: ' + error.message);
+    else setStaffRows(data || []);
+    setStaffLoading(false);
+  }
+
+  async function addStaff() {
+    if (!supabase || userRole !== 'owner' || !staffEmail.trim()) return;
+    setBusy(true);
+    const { error } = await supabase.rpc('owner_add_bunpop_staff', { p_email: staffEmail.trim() });
+    if (error) setMsg(error.message);
+    else { setStaffEmail(''); setMsg('Staff access granted. They can now sign in and add records.'); await loadStaff(); }
+    setBusy(false);
+  }
+
+  async function removeStaff(userId: string) {
+    if (!supabase || userRole !== 'owner' || !window.confirm('Remove this user’s BunPop access? Their saved records will remain.')) return;
+    const { error } = await supabase.rpc('owner_remove_bunpop_staff', { p_user_id: userId });
+    if (error) setMsg('Could not remove staff access: ' + error.message);
+    else { setMsg('Staff access removed. Existing records were kept.'); await loadStaff(); }
+  }
+
+  async function deleteOrder(order: any) {
+    if (!supabase || userRole !== 'owner' || !window.confirm(`Delete order ${order.order_number} and its item lines permanently?`)) return;
+    const { error: itemError } = await supabase.from('bunpop_order_items').delete().eq('order_id', order.id);
+    if (itemError) { setMsg('Could not delete order items: ' + itemError.message); return; }
+    const { error } = await supabase.from('bunpop_orders').delete().eq('id', order.id);
+    if (error) setMsg('Could not delete order: ' + error.message);
+    else { setMsg(`Deleted ${order.order_number}.`); await loadOrders(); }
+  }
+
+  async function deleteExpense(expense: any) {
+    if (!supabase || userRole !== 'owner' || !window.confirm(`Delete this expense of ${money(Number(expense.amount))} permanently?`)) return;
+    const { error } = await supabase.from('bunpop_expenses').delete().eq('id', expense.id);
+    if (error) setMsg('Could not delete expense: ' + error.message);
+    else { setMsg('Expense deleted.'); await loadExpenses(); }
+  }
 
   async function loadOrders() {
     if (!supabase) return;
@@ -289,7 +336,7 @@ export default function App() {
     <header><div className="logo"><img src="/images/bunpop-mark.svg" alt="BunPop — Bite. Crunch. Cream."/></div>
       <div className="header-actions"><span className="status"><Cloud size={15}/> Cloud connected</span><button className="sound-toggle" aria-pressed={paymentSoundEnabled} onClick={() => setPaymentSoundEnabled(v => !v)}>{paymentSoundEnabled ? '♪ Sound on' : '♪ Sound off'}</button><button className="logout" onClick={signOut}><LogOut size={15}/> Sign out</button></div>
     </header>
-    <nav>{[['order', ShoppingBag, 'New Order'], ['orders', ShoppingBag, 'Orders'], ['dashboard', LayoutDashboard, 'Dashboard'], ['expenses', Wallet, 'Expenses'], ['reports', BarChart3, 'Reports']].map(([id, I, label]: any) =>
+    <nav>{[[ 'order', ShoppingBag, 'New Order'], ['orders', ShoppingBag, 'Orders'], ['dashboard', LayoutDashboard, 'Dashboard'], ['expenses', Wallet, 'Expenses'], ['reports', BarChart3, 'Reports'], ...(userRole === 'owner' ? [['users', LockKeyhole, 'Users']] : [])].map(([id, I, label]: any) =>
       <button className={tab === id ? 'sel' : ''} onClick={() => setTab(id)} key={id}><I size={18}/>{label}</button>)}</nav>
     <main>{msg && <div className="msg">{msg}<button onClick={() => setMsg('')}>×</button></div>}
       {tab === 'order' && <div className="layout"><section><div className="eyebrow">STORE COUNTER</div><h1>New order</h1><h2>Cream Buns</h2>
@@ -302,7 +349,7 @@ export default function App() {
           <div className="checkout-options"><label>Payment method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as 'cash'|'upi'|'card')}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option></select></label><label>Payment status<select value={paymentStatus} onChange={e => setPaymentStatus(e.target.value as 'paid'|'pending')}><option value="paid">Paid</option><option value="pending">Pending</option></select></label></div><div className="receipt-thanks">Thank you for choosing BunPop!</div>{cart.length > 0 && (paymentMethod === 'upi' || paymentStatus === 'pending') && <div className="payment-qr"><h3>Scan to pay with UPI</h3><img src={qrUrl} alt="Dynamic UPI payment QR code"/><b>{money(subtotal)}</b><small>Pay to BUN POP · 9196bunqr@fbl</small><small>QR amount updates with your cart. Confirm payment manually after checking your UPI app.</small></div>}<p className="reward">Scratch card and reward processing will be enabled after the secure server-side reward rules are connected.</p>
           <button className="primary" disabled={!cart.length || busy} onClick={save}>{busy ? 'Saving…' : 'Save order'}</button><button className="print" onClick={() => window.print()}><Printer size={16}/> Print preview</button>
         </aside></div>}
-      {tab === 'orders' && <><div className="eyebrow">ORDER HISTORY</div><h1>Orders</h1><div className="report-filters"><label>Business date<input type="date" value={orderDate} onChange={e => setOrderDate(e.target.value)}/></label><button className="refresh" onClick={loadOrders} disabled={ordersLoading}>{ordersLoading ? 'Loading…' : 'Refresh'}</button></div><section className="history"><div className="table-wrap"><table><thead><tr><th>Order / Customer</th><th>Amount</th><th>Payment</th><th>Action</th></tr></thead><tbody>{orderRows.map(o=><tr key={o.id}><td><b>{o.order_number}</b><small>{o.customer_name || 'Walk-in'} · {o.created_at ? new Date(o.created_at).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}) : ''}</small></td><td>{money(Number(o.net||0))}</td><td>{String(o.payment_method).toUpperCase()} · {String(o.payment_status).toUpperCase()}</td><td>{o.payment_status === 'pending' ? <button className="refresh" onClick={() => markPaid(o)}>Confirm payment</button> : '—'}</td></tr>)}</tbody></table></div>{!ordersLoading && !orderRows.length && <p className="dash-empty">No orders recorded for this date.</p>}</section></>}
+      {tab === 'orders' && <><div className="eyebrow">ORDER HISTORY</div><h1>Orders</h1><div className="report-filters"><label>Business date<input type="date" value={orderDate} onChange={e => setOrderDate(e.target.value)}/></label><button className="refresh" onClick={loadOrders} disabled={ordersLoading}>{ordersLoading ? 'Loading…' : 'Refresh'}</button></div><section className="history"><div className="table-wrap"><table><thead><tr><th>Order / Customer</th><th>Amount</th><th>Payment</th><th>Action</th></tr></thead><tbody>{orderRows.map(o=><tr key={o.id}><td><b>{o.order_number}</b><small>{o.customer_name || 'Walk-in'} · {o.created_at ? new Date(o.created_at).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}) : ''}</small></td><td>{money(Number(o.net||0))}</td><td>{String(o.payment_method).toUpperCase()} · {String(o.payment_status).toUpperCase()}</td><td>{userRole === 'owner' && o.payment_status === 'pending' ? <button className="refresh" onClick={() => markPaid(o)}>Confirm payment</button> : '—'} {userRole === 'owner' && <button className="danger-small" onClick={() => deleteOrder(o)}>Delete</button>}</td></tr>)}</tbody></table></div>{!ordersLoading && !orderRows.length && <p className="dash-empty">No orders recorded for this date.</p>}</section></>}
       {tab === 'dashboard' && <><div className="eyebrow">BUSINESS OVERVIEW · {businessToday}</div><h1>Dashboard</h1>
         <div className="dash-head"><span>Today's store performance</span><button className="refresh" onClick={loadDashboard} disabled={dashBusy}>{dashBusy ? 'Loading…' : 'Refresh'}</button></div>
         {dashError && <div className="auth-error">{dashError}</div>}
@@ -322,7 +369,8 @@ export default function App() {
         <label>Amount (₹)<input value={amt} onChange={e => setAmt(e.target.value)} inputMode="decimal"/></label><label>Note<input value={note} onChange={e => setNote(e.target.value)} placeholder="Optional details"/></label>
         <button className="primary" onClick={saveExpense} disabled={busy}>{busy ? 'Saving…' : 'Save expense'}</button></div>
         <section className="history"><div className="section-head"><h2>Expense history</h2><button className="refresh" onClick={loadExpenses} disabled={expenseLoading}>{expenseLoading?'Loading…':'Refresh'}</button></div>
-        {expenseRows.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Category / Note</th><th>Amount</th></tr></thead><tbody>{expenseRows.map(e=><tr key={e.id}><td>{e.business_date}</td><td><b>{e.category}</b><small>{e.note||''}</small></td><td>{money(Number(e.amount))}</td></tr>)}</tbody></table></div> : <p className="dash-empty">{expenseLoading?'Loading expenses…':'No expenses loaded yet. Tap Refresh to view saved entries.'}</p>}</section></>}
+        {expenseRows.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Category / Note</th><th>Amount</th></tr></thead><tbody>{expenseRows.map(e=><tr key={e.id}><td>{e.business_date}</td><td><b>{e.category}</b><small>{e.note||''}</small></td><td>{money(Number(e.amount))}{userRole === 'owner' && <button className="danger-small" onClick={() => deleteExpense(e)}>Delete</button>}</td></tr>)}</tbody></table></div> : <p className="dash-empty">{expenseLoading?'Loading expenses…':'No expenses loaded yet. Tap Refresh to view saved entries.'}</p>}</section></>}
+      {tab === 'users' && userRole === 'owner' && <><div className="eyebrow">OWNER CONTROLS</div><h1>Staff access</h1><section className="history staff-panel"><h2>Add a staff login</h2><p className="dash-empty">Create the staff member’s login in Supabase Authentication first, then enter the same email here. Staff can view records and add orders or expenses, but cannot edit or delete saved records.</p><div className="staff-add"><label>Staff email address<input type="email" value={staffEmail} onChange={e=>setStaffEmail(e.target.value)} placeholder="staff@example.com"/></label><button className="primary" onClick={addStaff} disabled={busy || !staffEmail.trim()}>{busy?'Adding…':'Grant staff access'}</button></div><div className="section-head"><h2>Authorized users</h2><button className="refresh" onClick={loadStaff} disabled={staffLoading}>{staffLoading?'Loading…':'Refresh'}</button></div>{staffRows.length ? <div className="table-wrap"><table><thead><tr><th>Email</th><th>Role</th><th>Action</th></tr></thead><tbody>{staffRows.map(u=><tr key={u.user_id}><td>{u.email}</td><td>{u.role==='owner'?'Owner':'Staff'}</td><td>{u.role==='staff'?<button className="danger-small" onClick={()=>removeStaff(u.user_id)}>Remove access</button>:'Protected owner'}</td></tr>)}</tbody></table></div>:<p className="dash-empty">No users loaded yet.</p>}</section></>}
       {tab === 'reports' && <><div className="eyebrow">SALES & EXPENSES</div><h1>Final report</h1><div className="report-filters"><label>From<input type="date" value={reportFrom} onChange={e=>setReportFrom(e.target.value)}/></label><label>To<input type="date" value={reportTo} onChange={e=>setReportTo(e.target.value)}/></label><button className="primary" onClick={loadReport} disabled={reportLoading}>{reportLoading?'Loading…':'Generate report'}</button></div>
         {reportError&&<div className="auth-error">{reportError}</div>}
         <section className="report-sheet"><div className="report-brand"><img src="/images/bunpop-mark.svg" alt="BunPop"/><span>SALES & EXPENSE SUMMARY</span></div><p className="report-period">{reportFrom} to {reportTo}</p>
