@@ -146,7 +146,7 @@ export default function App() {
       <button className={tab === id ? 'sel' : ''} onClick={() => setTab(id)} key={id}><I size={18}/>{label}</button>)}</nav>
     <main>{msg && <div className="msg">{msg}<button onClick={() => setMsg('')}>×</button></div>}
       {tab === 'order' && <div className="layout"><section><div className="eyebrow">STORE COUNTER</div><h1>New order</h1><h2>Cream Buns</h2>
-        <div className="products">{buns.map(p => <article key={p.id}><img src={p.image} style={{ objectPosition: p.imagePosition }} alt={p.name}/><b>{p.name}</b><strong>{money(p.price)}</strong><button onClick={() => add(p)}><Plus size={16}/> Add</button></article>)}</div>
+        <div className="products">{buns.map(p => <article key={p.id}><div className="product-photo" role="img" aria-label={p.name} style={{ backgroundImage: `url(${p.image})`, backgroundPosition: p.imagePosition }} /><b>{p.name}</b><strong>{money(p.price)}</strong><button onClick={() => add(p)}><Plus size={16}/> Add</button></article>)}</div>
         <h2>Cream Pops · Combos</h2><div className="combos">{pops.map(p => <div key={p.id}><span><b>{p.name}</b><strong>{money(p.price)}</strong></span><button onClick={() => add(p)}><Plus/></button></div>)}</div>
         </section>
         <aside><h2>Current bill</h2><label>Customer name (optional)<input value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Customer name"/></label>
