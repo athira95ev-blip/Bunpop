@@ -1,0 +1,10 @@
+{
+  "name": "BunPop Store Manager",
+  "short_name": "BunPop",
+  "description": "BunPop counter orders and store management",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fff8f1",
+  "theme_color": "#711323",
+  "icons": []
+}
