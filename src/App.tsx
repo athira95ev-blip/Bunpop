@@ -204,7 +204,7 @@ export default function App() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw Error('Please sign in again.');
       const now = new Date();
-      const bd = new Date(now.getTime() - (now.getHours() < 2 ? 86400000 : 0)).toISOString().slice(0, 10);
+      const bd = getBusinessDate(now);
       const { error } = await supabase.from('bunpop_expenses').insert({
         id: crypto.randomUUID(), business_date: bd, category: cat, amount: +amt, note: note || null, created_by: user.id
       });
