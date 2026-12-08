@@ -29,11 +29,16 @@ function getBusinessDate(date = new Date()) {
 export default function App() {
   const [sessionReady, setSessionReady] = useState(false);
   const [authorized, setAuthorized] = useState(false);
-  const [email, setEmail] = useState('shyamev3@gmail.com');
+  const [email, setEmail] = useState('bunpophyd@gmail.com');
   const [password, setPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
   const [tab, setTab] = useState('order');
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'upi' | 'card'>('cash');
+  const [paymentStatus, setPaymentStatus] = useState<'paid' | 'pending'>('paid');
+  const [orderRows, setOrderRows] = useState<any[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [orderDate, setOrderDate] = useState(getBusinessDate());
   const [cart, setCart] = useState<L[]>([]);
   const [customer, setCustomer] = useState('');
   const [msg, setMsg] = useState('');
@@ -111,8 +116,9 @@ export default function App() {
       const id = crypto.randomUUID();
       const { error } = await supabase.from('bunpop_orders').insert({
         id, created_at: now.toISOString(), order_number: 'BP-' + Date.now(), business_date: bd, customer_name: customer || null,
-        subtotal, free_bun_discount: 0, reward_discount: 0, net: subtotal, payment_method: 'upi',
-        payment_status: 'pending', reward: { kind: 'none' }, week_key: bd, special: false,
+        subtotal, free_bun_discount: 0, reward_discount: 0, net: subtotal, payment_method: paymentMethod,
+        payment_status: paymentStatus, reward: { kind: 'none' },
+ week_key: bd, special: false,
         is_test: false, created_by: user.id
       });
       if (error) throw error;
@@ -120,7 +126,7 @@ export default function App() {
         cart.map(x => ({ order_id: id, item_id: x.p.id, name: x.p.name, unit_price: x.p.price, qty: x.q, kind: x.p.kind }))
       );
       if (itemError) throw itemError;
-      setCart([]); setCustomer(''); setMsg('Order saved as payment pending.');
+      setCart([]); setCustomer(''); setMsg(`Order saved · ${paymentMethod.toUpperCase()} · ${paymentStatus.toUpperCase()}.`); if (tab === 'orders') loadOrders();
     } catch (e: any) { setMsg(e.message || 'Order save failed.'); }
     finally { setBusy(false); }
   }
@@ -155,7 +161,25 @@ export default function App() {
     finally { setDashBusy(false); }
   }
 
-  useEffect(() => { if (tab === 'dashboard' && authorized) loadDashboard(); if(tab==='expenses' && authorized) loadExpenses(); if(tab==='reports' && authorized) loadReport(); }, [tab, authorized]);
+  useEffect(() => { if (tab === 'dashboard' && authorized) loadDashboard(); if (tab === 'orders' && authorized) loadOrders(); if(tab==='expenses' && authorized) loadExpenses(); if(tab==='reports' && authorized) loadReport(); }, [tab, authorized, orderDate]);
+
+  async function loadOrders() {
+    if (!supabase) return;
+    setOrdersLoading(true);
+    try {
+      const { data, error } = await supabase.from('bunpop_orders').select('id,order_number,business_date,created_at,customer_name,subtotal,net,payment_method,payment_status').eq('business_date', orderDate).order('created_at', { ascending: false }).limit(100);
+      if (error) throw error;
+      setOrderRows(data || []);
+    } catch (e:any) { setMsg(e.message || 'Could not load orders.'); }
+    finally { setOrdersLoading(false); }
+  }
+
+  async function markPaid(id: string) {
+    if (!supabase) return;
+    const { error } = await supabase.from('bunpop_orders').update({ payment_status: 'paid' }).eq('id', id);
+    if (error) setMsg('Could not update payment: ' + error.message);
+    else { setMsg('Payment marked as paid.'); await loadOrders(); }
+  }
 
   async function loadExpenses() {
     if (!supabase) return;
@@ -236,7 +260,7 @@ export default function App() {
     <header><div className="logo"><img src="/images/bunpop-mark.svg" alt="BunPop — Bite. Crunch. Cream."/></div>
       <div className="header-actions"><span className="status"><Cloud size={15}/> Cloud connected</span><button className="logout" onClick={signOut}><LogOut size={15}/> Sign out</button></div>
     </header>
-    <nav>{[['order', ShoppingBag, 'New Order'], ['dashboard', LayoutDashboard, 'Dashboard'], ['expenses', Wallet, 'Expenses'], ['reports', BarChart3, 'Reports']].map(([id, I, label]: any) =>
+    <nav>{[['order', ShoppingBag, 'New Order'], ['orders', ShoppingBag, 'Orders'], ['dashboard', LayoutDashboard, 'Dashboard'], ['expenses', Wallet, 'Expenses'], ['reports', BarChart3, 'Reports']].map(([id, I, label]: any) =>
       <button className={tab === id ? 'sel' : ''} onClick={() => setTab(id)} key={id}><I size={18}/>{label}</button>)}</nav>
     <main>{msg && <div className="msg">{msg}<button onClick={() => setMsg('')}>×</button></div>}
       {tab === 'order' && <div className="layout"><section><div className="eyebrow">STORE COUNTER</div><h1>New order</h1><h2>Cream Buns</h2>
@@ -245,9 +269,11 @@ export default function App() {
         </section>
         <aside className="receipt"><div className="receipt-head"><img src="/images/bunpop-mark.svg" alt="BunPop"/><small>BITE. CRUNCH. CREAM.</small><b>ORDER RECEIPT</b></div><h2>Current bill</h2><label>Customer name (optional)<input value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Customer name"/></label>
           {cart.length ? cart.map(x => <div className="line" key={x.p.id}><span>{x.p.name}<small>{money(x.p.price)} each</small></span><div><button onClick={() => setCart(c => c.map(y => y.p.id === x.p.id ? {...y, q:y.q-1} : y).filter(y => y.q>0))}><Minus/></button>{x.q}<button onClick={() => add(x.p)}><Plus/></button><button onClick={() => setCart(c => c.filter(y => y.p.id !== x.p.id))}><Trash2/></button></div><b>{money(x.p.price*x.q)}</b></div>) : <p className="empty">Add menu items to begin.</p>}
-          <div className="total"><span>Items ({totalItems}) · Subtotal</span><b>{money(subtotal)}</b></div><div className="receipt-thanks">Thank you for choosing BunPop!</div>{cart.length > 0 && <div className="payment-qr"><h3>Scan to pay with UPI</h3><img src={qrUrl} alt="Dynamic UPI payment QR code"/><b>{money(subtotal)}</b><small>Pay to BUN POP · 9196bunqr@fbl</small><small>QR amount updates with your cart. Confirm payment manually after checking your UPI app.</small></div>}<p className="reward">Scratch card and reward processing will be enabled after the secure server-side reward rules are connected.</p>
+          <div className="total"><span>Items ({totalItems}) · Subtotal</span><b>{money(subtotal)}</b></div>
+          <div className="checkout-options"><label>Payment method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as 'cash'|'upi'|'card')}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option></select></label><label>Payment status<select value={paymentStatus} onChange={e => setPaymentStatus(e.target.value as 'paid'|'pending')}><option value="paid">Paid</option><option value="pending">Pending</option></select></label></div><div className="receipt-thanks">Thank you for choosing BunPop!</div>{cart.length > 0 && <div className="payment-qr"><h3>Scan to pay with UPI</h3><img src={qrUrl} alt="Dynamic UPI payment QR code"/><b>{money(subtotal)}</b><small>Pay to BUN POP · 9196bunqr@fbl</small><small>QR amount updates with your cart. Confirm payment manually after checking your UPI app.</small></div>}<p className="reward">Scratch card and reward processing will be enabled after the secure server-side reward rules are connected.</p>
           <button className="primary" disabled={!cart.length || busy} onClick={save}>{busy ? 'Saving…' : 'Save order'}</button><button className="print" onClick={() => window.print()}><Printer size={16}/> Print preview</button>
         </aside></div>}
+      {tab === 'orders' && <><div className="eyebrow">ORDER HISTORY</div><h1>Orders</h1><div className="report-filters"><label>Business date<input type="date" value={orderDate} onChange={e => setOrderDate(e.target.value)}/></label><button className="refresh" onClick={loadOrders} disabled={ordersLoading}>{ordersLoading ? 'Loading…' : 'Refresh'}</button></div><section className="history"><div className="table-wrap"><table><thead><tr><th>Order / Customer</th><th>Amount</th><th>Payment</th><th>Action</th></tr></thead><tbody>{orderRows.map(o=><tr key={o.id}><td><b>{o.order_number}</b><small>{o.customer_name || 'Walk-in'} · {o.created_at ? new Date(o.created_at).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}) : ''}</small></td><td>{money(Number(o.net||0))}</td><td>{String(o.payment_method).toUpperCase()} · {String(o.payment_status).toUpperCase()}</td><td>{o.payment_status === 'pending' ? <button className="refresh" onClick={() => markPaid(o.id)}>Mark paid</button> : '—'}</td></tr>)}</tbody></table></div>{!ordersLoading && !orderRows.length && <p className="dash-empty">No orders recorded for this date.</p>}</section></>}
       {tab === 'dashboard' && <><div className="eyebrow">BUSINESS OVERVIEW · {businessToday}</div><h1>Dashboard</h1>
         <div className="dash-head"><span>Today's store performance</span><button className="refresh" onClick={loadDashboard} disabled={dashBusy}>{dashBusy ? 'Loading…' : 'Refresh'}</button></div>
         {dashError && <div className="auth-error">{dashError}</div>}
