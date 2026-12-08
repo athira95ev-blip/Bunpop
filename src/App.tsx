@@ -18,6 +18,12 @@ const pops: P[] = [
   { id: 'pop-4p', name: '4 Pistachio Pops', price: 169, kind: 'pop', image: '/images/pista-kunafa.svg', imagePosition: '100% 50%' }
 ];
 const money = (n: number) => '₹' + n.toLocaleString('en-IN');
+function getBusinessDate(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
+  const part = (type: string) => parts.find(p => p.type === type)?.value || '0';
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23' }).format(date));
+  return new Date(Date.UTC(Number(part('year')), Number(part('month')) - 1, Number(part('day')) - (hour < 2 ? 1 : 0))).toISOString().slice(0, 10);
+}
 
 export default function App() {
   const [sessionReady, setSessionReady] = useState(false);
@@ -36,7 +42,7 @@ export default function App() {
   const [note, setNote] = useState('');
   const [expenseRows, setExpenseRows] = useState<any[]>([]);
   const [expenseLoading, setExpenseLoading] = useState(false);
-  const [reportFrom, setReportFrom] = useState(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()));
+  const [reportFrom, setReportFrom] = useState(getBusinessDate());
   const [reportTo, setReportTo] = useState(businessToday);
   const [reportData, setReportData] = useState<{orders:any[];expenses:any[];items:any[]}>({orders:[],expenses:[],items:[]});
   const [reportLoading, setReportLoading] = useState(false);
@@ -44,7 +50,7 @@ export default function App() {
   const [dashBusy, setDashBusy] = useState(false);
   const [dashError, setDashError] = useState('');
   const [dash, setDash] = useState({ sales: 0, orders: 0, pending: 0, expenses: 0, balance: 0, topItems: [] as {name:string; qty:number}[] });
-  const businessToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const businessToday = getBusinessDate();
   const subtotal = cart.reduce((s, x) => s + x.p.price * x.q, 0);
   const totalItems = cart.reduce((s, x) => s + x.q, 0);
   const upiUri = `upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=${subtotal.toFixed(2)}&cu=INR&tn=BunPop%20Order`;
@@ -100,7 +106,7 @@ export default function App() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw Error('Please sign in again.');
       const now = new Date();
-      const bd = new Date(now.getTime() - (now.getHours() < 2 ? 86400000 : 0)).toISOString().slice(0, 10);
+      const bd = getBusinessDate(now);
       const id = crypto.randomUUID();
       const { error } = await supabase.from('bunpop_orders').insert({
         id, created_at: now.toISOString(), order_number: 'BP-' + Date.now(), business_date: bd, customer_name: customer || null,
