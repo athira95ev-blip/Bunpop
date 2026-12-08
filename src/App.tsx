@@ -34,6 +34,13 @@ export default function App() {
   const [cat, setCat] = useState('Ingredients');
   const [amt, setAmt] = useState('');
   const [note, setNote] = useState('');
+  const [expenseRows, setExpenseRows] = useState<any[]>([]);
+  const [expenseLoading, setExpenseLoading] = useState(false);
+  const [reportFrom, setReportFrom] = useState(businessToday);
+  const [reportTo, setReportTo] = useState(businessToday);
+  const [reportData, setReportData] = useState<{orders:any[];expenses:any[];items:any[]}>({orders:[],expenses:[],items:[]});
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState('');
   const [dashBusy, setDashBusy] = useState(false);
   const [dashError, setDashError] = useState('');
   const [dash, setDash] = useState({ sales: 0, orders: 0, pending: 0, expenses: 0, balance: 0, topItems: [] as {name:string; qty:number}[] });
@@ -141,7 +148,45 @@ export default function App() {
     finally { setDashBusy(false); }
   }
 
-  useEffect(() => { if (tab === 'dashboard' && authorized) loadDashboard(); }, [tab, authorized]);
+  useEffect(() => { if (tab === 'dashboard' && authorized) loadDashboard(); if(tab==='expenses' && authorized) loadExpenses(); if(tab==='reports' && authorized) loadReport(); }, [tab, authorized]);
+
+  async function loadExpenses() {
+    if (!supabase) return;
+    setExpenseLoading(true);
+    const { data, error } = await supabase.from('bunpop_expenses').select('id,business_date,created_at,category,amount,note').order('created_at', { ascending: false }).limit(100);
+    if (error) setMsg('Could not load expenses: ' + error.message); else setExpenseRows(data || []);
+    setExpenseLoading(false);
+  }
+
+  async function loadReport() {
+    if (!supabase) return;
+    setReportLoading(true); setReportError('');
+    try {
+      const [o,e] = await Promise.all([
+        supabase.from('bunpop_orders').select('id,order_number,business_date,created_at,customer_name,net,subtotal,payment_status,payment_method').gte('business_date',reportFrom).lte('business_date',reportTo).eq('is_test',false).order('created_at',{ascending:true}),
+        supabase.from('bunpop_expenses').select('id,business_date,created_at,category,amount,note').gte('business_date',reportFrom).lte('business_date',reportTo).order('created_at',{ascending:true})
+      ]);
+      if(o.error) throw o.error; if(e.error) throw e.error;
+      const orders=o.data||[]; const items=orders.length ? await supabase.from('bunpop_order_items').select('order_id,name,qty,unit_price').in('order_id',orders.map((x:any)=>x.id)) : {data:[],error:null};
+      if(items.error) throw items.error;
+      setReportData({orders,expenses:e.data||[],items:items.data||[]});
+    } catch(err:any) { setReportError(err.message || 'Could not load report.'); }
+    finally { setReportLoading(false); }
+  }
+
+  function exportReport() {
+    const rows=[['Type','Date','Reference','Customer/Category','Item/Note','Quantity','Amount','Payment status'],
+      ...reportData.orders.map(o=>['Order',o.business_date,o.order_number||o.id,o.customer_name||'', '', '',o.net,o.payment_status]),
+      ...reportData.items.map(i=>['Item','','', '',i.name,i.qty,i.unit_price,'']),
+      ...reportData.expenses.map(e=>['Expense',e.business_date,e.id,e.category,e.note||'','',e.amount,''])];
+    const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'})); const a=document.createElement('a'); a.href=url; a.download=`bunpop-report-${reportFrom}-to-${reportTo}.csv`; a.click(); URL.revokeObjectURL(url);
+  }
+
+  const reportPaid=reportData.orders.filter(o=>o.payment_status==='paid').reduce((n,o)=>n+Number(o.net||0),0);
+  const reportPending=reportData.orders.filter(o=>o.payment_status==='pending').reduce((n,o)=>n+Number(o.net||0),0);
+  const reportExpense=reportData.expenses.reduce((n,e)=>n+Number(e.amount||0),0);
+  const reportItems=[...reportData.items.reduce((m:any,i:any)=>m.set(i.name,(m.get(i.name)||0)+Number(i.qty||0)),new Map<string,number>()).entries()].sort((a:any,b:any)=>b[1]-a[1]);
 
   async function saveExpense() {
     if (!supabase) return;
@@ -156,7 +201,7 @@ export default function App() {
         id: crypto.randomUUID(), business_date: bd, category: cat, amount: +amt, note: note || null, created_by: user.id
       });
       if (error) throw error;
-      setAmt(''); setNote(''); setMsg('Expense saved.');
+      setAmt(''); setNote(''); setMsg('Expense saved.'); await loadExpenses();
     } catch (e: any) { setMsg(e.message); }
     finally { setBusy(false); }
   }
@@ -189,9 +234,9 @@ export default function App() {
         <div className="products">{buns.map(p => <article key={p.id} className={quantityFor(p.id) ? 'in-cart' : ''}><div className="product-art"><img className="product-image" src={p.image} alt={p.name} onError={e => { e.currentTarget.style.display = 'none'; }} />{quantityFor(p.id) > 0 && <span className="item-count">{quantityFor(p.id)}</span>}</div><b>{p.name}</b><strong>{money(p.price)}</strong><button onClick={() => add(p)}><Plus size={16}/> {quantityFor(p.id) ? `Add · ${quantityFor(p.id)}` : 'Add'}</button></article>)}</div>
         <h2>Cream Pops · Combos</h2><div className="combos">{pops.map(p => <div key={p.id} className={quantityFor(p.id) ? 'in-cart' : ''}><span><b>{p.name}</b><strong>{money(p.price)}</strong></span><div className="combo-actions">{quantityFor(p.id) > 0 && <span className="item-count pop-count">{quantityFor(p.id)}</span>}<button onClick={() => add(p)}><Plus/></button></div></div>)}</div>
         </section>
-        <aside><h2>Current bill</h2><label>Customer name (optional)<input value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Customer name"/></label>
+        <aside className="receipt"><div className="receipt-head"><img src="/images/bunpop-mark.svg" alt="BunPop"/><small>BITE. CRUNCH. CREAM.</small><b>ORDER RECEIPT</b></div><h2>Current bill</h2><label>Customer name (optional)<input value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Customer name"/></label>
           {cart.length ? cart.map(x => <div className="line" key={x.p.id}><span>{x.p.name}<small>{money(x.p.price)} each</small></span><div><button onClick={() => setCart(c => c.map(y => y.p.id === x.p.id ? {...y, q:y.q-1} : y).filter(y => y.q>0))}><Minus/></button>{x.q}<button onClick={() => add(x.p)}><Plus/></button><button onClick={() => setCart(c => c.filter(y => y.p.id !== x.p.id))}><Trash2/></button></div><b>{money(x.p.price*x.q)}</b></div>) : <p className="empty">Add menu items to begin.</p>}
-          <div className="total"><span>Items ({totalItems}) · Subtotal</span><b>{money(subtotal)}</b></div>{cart.length > 0 && <div className="payment-qr"><h3>Scan to pay with UPI</h3><img src={qrUrl} alt="Dynamic UPI payment QR code"/><b>{money(subtotal)}</b><small>Pay to BUN POP · 9196bunqr@fbl</small><small>QR amount updates with your cart. Confirm payment manually after checking your UPI app.</small></div>}<p className="reward">Scratch card and reward processing will be enabled after the secure server-side reward rules are connected.</p>
+          <div className="total"><span>Items ({totalItems}) · Subtotal</span><b>{money(subtotal)}</b></div><div className="receipt-thanks">Thank you for choosing BunPop!</div>{cart.length > 0 && <div className="payment-qr"><h3>Scan to pay with UPI</h3><img src={qrUrl} alt="Dynamic UPI payment QR code"/><b>{money(subtotal)}</b><small>Pay to BUN POP · 9196bunqr@fbl</small><small>QR amount updates with your cart. Confirm payment manually after checking your UPI app.</small></div>}<p className="reward">Scratch card and reward processing will be enabled after the secure server-side reward rules are connected.</p>
           <button className="primary" disabled={!cart.length || busy} onClick={save}>{busy ? 'Saving…' : 'Save order'}</button><button className="print" onClick={() => window.print()}><Printer size={16}/> Print preview</button>
         </aside></div>}
       {tab === 'dashboard' && <><div className="eyebrow">BUSINESS OVERVIEW · {businessToday}</div><h1>Dashboard</h1>
@@ -207,11 +252,21 @@ export default function App() {
         <div className="dash-lower"><section className="dash-panel"><h2>Top items today</h2>{dash.topItems.length ? dash.topItems.map(it => <div className="dash-item" key={it.name}><span>{it.name}</span><b>{it.qty}</b></div>) : <p className="dash-empty">No items recorded today yet.</p>}</section>
         <section className="dash-panel"><h2>Payment note</h2><p className="dash-empty">Pending payments are shown separately and are not included in paid sales. Mark an order paid only after confirming receipt in your UPI or cash records.</p></section></div>
       </>}
-      {tab === 'expenses' && <><div className="eyebrow">COST CONTROL</div><h1>Add expense</h1><div className="form">
+      {tab === 'expenses' && <><div className="eyebrow">COST CONTROL</div><h1>Expenses</h1><div className="form">
+        <h2>Record new expense</h2>
         <label>Category<select value={cat} onChange={e => setCat(e.target.value)}>{['Ingredients','Packaging','Gas','Transport','Utilities','Other'].map(v => <option key={v}>{v}</option>)}</select></label>
-        <label>Amount (₹)<input value={amt} onChange={e => setAmt(e.target.value)} inputMode="numeric"/></label><label>Note<input value={note} onChange={e => setNote(e.target.value)}/></label>
-        <button className="primary" onClick={saveExpense} disabled={busy}>{busy ? 'Saving…' : 'Save expense'}</button></div></>}
-      {tab === 'reports' && <><div className="eyebrow">SALES & EXPENSES</div><h1>Reports</h1><div className="report"><BarChart3/><h2>Database-backed reports are next</h2><p>Sales totals, date filters, CSV export and print-ready A4 reports still need to be completed.</p></div></>}
+        <label>Amount (₹)<input value={amt} onChange={e => setAmt(e.target.value)} inputMode="decimal"/></label><label>Note<input value={note} onChange={e => setNote(e.target.value)} placeholder="Optional details"/></label>
+        <button className="primary" onClick={saveExpense} disabled={busy}>{busy ? 'Saving…' : 'Save expense'}</button></div>
+        <section className="history"><div className="section-head"><h2>Expense history</h2><button className="refresh" onClick={loadExpenses} disabled={expenseLoading}>{expenseLoading?'Loading…':'Refresh'}</button></div>
+        {expenseRows.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Category / Note</th><th>Amount</th></tr></thead><tbody>{expenseRows.map(e=><tr key={e.id}><td>{e.business_date}</td><td><b>{e.category}</b><small>{e.note||''}</small></td><td>{money(Number(e.amount))}</td></tr>)}</tbody></table></div> : <p className="dash-empty">{expenseLoading?'Loading expenses…':'No expenses loaded yet. Tap Refresh to view saved entries.'}</p>}</section></>}
+      {tab === 'reports' && <><div className="eyebrow">SALES & EXPENSES</div><h1>Final report</h1><div className="report-filters"><label>From<input type="date" value={reportFrom} onChange={e=>setReportFrom(e.target.value)}/></label><label>To<input type="date" value={reportTo} onChange={e=>setReportTo(e.target.value)}/></label><button className="primary" onClick={loadReport} disabled={reportLoading}>{reportLoading?'Loading…':'Generate report'}</button></div>
+        {reportError&&<div className="auth-error">{reportError}</div>}
+        <section className="report-sheet"><div className="report-brand"><img src="/images/bunpop-mark.svg" alt="BunPop"/><span>SALES & EXPENSE SUMMARY</span></div><p className="report-period">{reportFrom} to {reportTo}</p>
+          <div className="report-metrics"><div><small>PAID SALES</small><b>{money(reportPaid)}</b></div><div><small>PENDING</small><b>{money(reportPending)}</b></div><div><small>EXPENSES</small><b>{money(reportExpense)}</b></div><div><small>NET AFTER EXPENSES</small><b>{money(reportPaid-reportExpense)}</b></div></div>
+          <h2>Orders ({reportData.orders.length})</h2><div className="table-wrap"><table><thead><tr><th>Date / Order</th><th>Payment</th><th>Amount</th></tr></thead><tbody>{reportData.orders.map(o=><tr key={o.id}><td>{o.business_date}<small>{o.order_number||o.id.slice(0,8)} · {o.customer_name||'Walk-in'}</small></td><td>{o.payment_status}</td><td>{money(Number(o.net||0))}</td></tr>)}</tbody></table></div>
+          <h2>Items sold</h2>{reportItems.length?<div className="table-wrap"><table><thead><tr><th>Item</th><th>Qty</th></tr></thead><tbody>{reportItems.map(([name,qty]:any)=><tr key={name}><td>{name}</td><td>{qty}</td></tr>)}</tbody></table></div>:<p className="dash-empty">No items in this period.</p>}
+          <h2>Expense details ({reportData.expenses.length})</h2>{reportData.expenses.length?<div className="table-wrap"><table><thead><tr><th>Date / Category</th><th>Note</th><th>Amount</th></tr></thead><tbody>{reportData.expenses.map(e=><tr key={e.id}><td>{e.business_date}<small>{e.category}</small></td><td>{e.note||'—'}</td><td>{money(Number(e.amount))}</td></tr>)}</tbody></table></div>:<p className="dash-empty">No expenses in this period.</p>}
+        </section><div className="report-actions"><button className="refresh" onClick={exportReport}>Export CSV</button><button className="primary" onClick={()=>window.print()}>Print A4 report</button></div></>}
     </main><footer>BUNPOP STORE MANAGER <span>Fresh standalone starter</span></footer>
   </div>;
 }
