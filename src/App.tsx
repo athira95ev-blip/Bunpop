@@ -42,6 +42,7 @@ export default function App() {
   const [cart, setCart] = useState<L[]>([]);
   const [customer, setCustomer] = useState('');
   const [msg, setMsg] = useState('');
+  const [paymentSoundEnabled, setPaymentSoundEnabled] = useState(true);
   const [busy, setBusy] = useState(false);
   const [cat, setCat] = useState('Ingredients');
   const [amt, setAmt] = useState('');
@@ -174,11 +175,39 @@ export default function App() {
     finally { setOrdersLoading(false); }
   }
 
-  async function markPaid(id: string) {
-    if (!supabase) return;
-    const { error } = await supabase.from('bunpop_orders').update({ payment_status: 'paid' }).eq('id', id);
+  function playPaymentChime() {
+    if (!paymentSoundEnabled || typeof window === 'undefined') return;
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+      const context = new AudioCtx();
+      const now = context.currentTime;
+      [880, 1174.66].forEach((frequency, index) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(frequency, now + index * 0.13);
+        gain.gain.setValueAtTime(0.0001, now + index * 0.13);
+        gain.gain.exponentialRampToValueAtTime(0.13, now + index * 0.13 + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.13 + 0.24);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(now + index * 0.13);
+        oscillator.stop(now + index * 0.13 + 0.26);
+      });
+      window.setTimeout(() => { context.close().catch(() => {}); }, 700);
+    } catch { /* Visual confirmation remains available if device audio is unavailable. */ }
+  }
+
+  async function markPaid(order: any) {
+    if (!supabase || !order || order.payment_status !== 'pending') return;
+    const { error } = await supabase.from('bunpop_orders').update({ payment_status: 'paid' }).eq('id', order.id).eq('payment_status', 'pending');
     if (error) setMsg('Could not update payment: ' + error.message);
-    else { setMsg('Payment marked as paid.'); await loadOrders(); }
+    else {
+      playPaymentChime();
+      setMsg(`✓ PAYMENT RECEIVED · ${order.order_number} · ${money(Number(order.net || 0))}. Staff-confirmed payment; please verify in your UPI/bank app first.`);
+      await loadOrders();
+    }
   }
 
   async function loadExpenses() {
@@ -258,7 +287,7 @@ export default function App() {
 
   return <div className="app">
     <header><div className="logo"><img src="/images/bunpop-mark.svg" alt="BunPop — Bite. Crunch. Cream."/></div>
-      <div className="header-actions"><span className="status"><Cloud size={15}/> Cloud connected</span><button className="logout" onClick={signOut}><LogOut size={15}/> Sign out</button></div>
+      <div className="header-actions"><span className="status"><Cloud size={15}/> Cloud connected</span><button className="sound-toggle" aria-pressed={paymentSoundEnabled} onClick={() => setPaymentSoundEnabled(v => !v)}>{paymentSoundEnabled ? '♪ Sound on' : '♪ Sound off'}</button><button className="logout" onClick={signOut}><LogOut size={15}/> Sign out</button></div>
     </header>
     <nav>{[['order', ShoppingBag, 'New Order'], ['orders', ShoppingBag, 'Orders'], ['dashboard', LayoutDashboard, 'Dashboard'], ['expenses', Wallet, 'Expenses'], ['reports', BarChart3, 'Reports']].map(([id, I, label]: any) =>
       <button className={tab === id ? 'sel' : ''} onClick={() => setTab(id)} key={id}><I size={18}/>{label}</button>)}</nav>
@@ -273,7 +302,7 @@ export default function App() {
           <div className="checkout-options"><label>Payment method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as 'cash'|'upi'|'card')}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option></select></label><label>Payment status<select value={paymentStatus} onChange={e => setPaymentStatus(e.target.value as 'paid'|'pending')}><option value="paid">Paid</option><option value="pending">Pending</option></select></label></div><div className="receipt-thanks">Thank you for choosing BunPop!</div>{cart.length > 0 && (paymentMethod === 'upi' || paymentStatus === 'pending') && <div className="payment-qr"><h3>Scan to pay with UPI</h3><img src={qrUrl} alt="Dynamic UPI payment QR code"/><b>{money(subtotal)}</b><small>Pay to BUN POP · 9196bunqr@fbl</small><small>QR amount updates with your cart. Confirm payment manually after checking your UPI app.</small></div>}<p className="reward">Scratch card and reward processing will be enabled after the secure server-side reward rules are connected.</p>
           <button className="primary" disabled={!cart.length || busy} onClick={save}>{busy ? 'Saving…' : 'Save order'}</button><button className="print" onClick={() => window.print()}><Printer size={16}/> Print preview</button>
         </aside></div>}
-      {tab === 'orders' && <><div className="eyebrow">ORDER HISTORY</div><h1>Orders</h1><div className="report-filters"><label>Business date<input type="date" value={orderDate} onChange={e => setOrderDate(e.target.value)}/></label><button className="refresh" onClick={loadOrders} disabled={ordersLoading}>{ordersLoading ? 'Loading…' : 'Refresh'}</button></div><section className="history"><div className="table-wrap"><table><thead><tr><th>Order / Customer</th><th>Amount</th><th>Payment</th><th>Action</th></tr></thead><tbody>{orderRows.map(o=><tr key={o.id}><td><b>{o.order_number}</b><small>{o.customer_name || 'Walk-in'} · {o.created_at ? new Date(o.created_at).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}) : ''}</small></td><td>{money(Number(o.net||0))}</td><td>{String(o.payment_method).toUpperCase()} · {String(o.payment_status).toUpperCase()}</td><td>{o.payment_status === 'pending' ? <button className="refresh" onClick={() => markPaid(o.id)}>Mark paid</button> : '—'}</td></tr>)}</tbody></table></div>{!ordersLoading && !orderRows.length && <p className="dash-empty">No orders recorded for this date.</p>}</section></>}
+      {tab === 'orders' && <><div className="eyebrow">ORDER HISTORY</div><h1>Orders</h1><div className="report-filters"><label>Business date<input type="date" value={orderDate} onChange={e => setOrderDate(e.target.value)}/></label><button className="refresh" onClick={loadOrders} disabled={ordersLoading}>{ordersLoading ? 'Loading…' : 'Refresh'}</button></div><section className="history"><div className="table-wrap"><table><thead><tr><th>Order / Customer</th><th>Amount</th><th>Payment</th><th>Action</th></tr></thead><tbody>{orderRows.map(o=><tr key={o.id}><td><b>{o.order_number}</b><small>{o.customer_name || 'Walk-in'} · {o.created_at ? new Date(o.created_at).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}) : ''}</small></td><td>{money(Number(o.net||0))}</td><td>{String(o.payment_method).toUpperCase()} · {String(o.payment_status).toUpperCase()}</td><td>{o.payment_status === 'pending' ? <button className="refresh" onClick={() => markPaid(o)}>Confirm payment</button> : '—'}</td></tr>)}</tbody></table></div>{!ordersLoading && !orderRows.length && <p className="dash-empty">No orders recorded for this date.</p>}</section></>}
       {tab === 'dashboard' && <><div className="eyebrow">BUSINESS OVERVIEW · {businessToday}</div><h1>Dashboard</h1>
         <div className="dash-head"><span>Today's store performance</span><button className="refresh" onClick={loadDashboard} disabled={dashBusy}>{dashBusy ? 'Loading…' : 'Refresh'}</button></div>
         {dashError && <div className="auth-error">{dashError}</div>}
