@@ -5,17 +5,17 @@ import { ShoppingBag, LayoutDashboard, Wallet, BarChart3, Plus, Minus, Trash2, P
 type P = { id: string; name: string; price: number; kind: 'bun' | 'pop'; image: string; imagePosition: string };
 type L = { p: P; q: number };
 const buns: P[] = [
-  { id: 'pista-kunafa', name: 'Pista Kunafa', price: 149, kind: 'bun', image: '/images/bunpop-products.svg', imagePosition: '0% 50%' },
-  { id: 'blueberry', name: 'Blueberry', price: 119, kind: 'bun', image: '/images/bunpop-products.svg', imagePosition: '16.7% 50%' },
-  { id: 'red-velvet', name: 'Red Velvet', price: 119, kind: 'bun', image: '/images/bunpop-products.svg', imagePosition: '33.3% 50%' },
-  { id: 'white-chocolate', name: 'White Chocolate', price: 99, kind: 'bun', image: '/images/bunpop-products.svg', imagePosition: '50% 50%' },
-  { id: 'chocolate', name: 'Chocolate', price: 99, kind: 'bun', image: '/images/bunpop-products.svg', imagePosition: '66.7% 50%' }
+  { id: 'pista-kunafa', name: 'Pista Kunafa', price: 149, kind: 'bun', image: '/images/pista-kunafa.svg', imagePosition: '0% 50%' },
+  { id: 'blueberry', name: 'Blueberry', price: 119, kind: 'bun', image: '/images/pista-kunafa.svg', imagePosition: '16.7% 50%' },
+  { id: 'red-velvet', name: 'Red Velvet', price: 119, kind: 'bun', image: '/images/pista-kunafa.svg', imagePosition: '33.3% 50%' },
+  { id: 'white-chocolate', name: 'White Chocolate', price: 99, kind: 'bun', image: '/images/pista-kunafa.svg', imagePosition: '50% 50%' },
+  { id: 'chocolate', name: 'Chocolate', price: 99, kind: 'bun', image: '/images/pista-kunafa.svg', imagePosition: '66.7% 50%' }
 ];
 const pops: P[] = [
-  { id: 'pop-4-standard', name: '4 Standard Pops', price: 99, kind: 'pop', image: '/images/bunpop-products.svg', imagePosition: '83.3% 50%' },
-  { id: 'pop-3s-1p', name: '3 Standard + 1 Pistachio', price: 119, kind: 'pop', image: '/images/bunpop-products.svg', imagePosition: '100% 50%' },
-  { id: 'pop-2s-2p', name: '2 Standard + 2 Pistachio', price: 129, kind: 'pop', image: '/images/bunpop-products.svg', imagePosition: '83.3% 50%' },
-  { id: 'pop-4p', name: '4 Pistachio Pops', price: 169, kind: 'pop', image: '/images/bunpop-products.svg', imagePosition: '100% 50%' }
+  { id: 'pop-4-standard', name: '4 Standard Pops', price: 99, kind: 'pop', image: '/images/pista-kunafa.svg', imagePosition: '83.3% 50%' },
+  { id: 'pop-3s-1p', name: '3 Standard + 1 Pistachio', price: 119, kind: 'pop', image: '/images/pista-kunafa.svg', imagePosition: '100% 50%' },
+  { id: 'pop-2s-2p', name: '2 Standard + 2 Pistachio', price: 129, kind: 'pop', image: '/images/pista-kunafa.svg', imagePosition: '83.3% 50%' },
+  { id: 'pop-4p', name: '4 Pistachio Pops', price: 169, kind: 'pop', image: '/images/pista-kunafa.svg', imagePosition: '100% 50%' }
 ];
 const money = (n: number) => '₹' + n.toLocaleString('en-IN');
 
@@ -88,7 +88,7 @@ export default function App() {
       const bd = new Date(now.getTime() - (now.getHours() < 2 ? 86400000 : 0)).toISOString().slice(0, 10);
       const id = crypto.randomUUID();
       const { error } = await supabase.from('bunpop_orders').insert({
-        id, order_number: 'BP-' + Date.now(), business_date: bd, customer_name: customer || null,
+        id, created_at: now.toISOString(), order_number: 'BP-' + Date.now(), business_date: bd, customer_name: customer || null,
         subtotal, free_bun_discount: 0, reward_discount: 0, net: subtotal, payment_method: 'upi',
         payment_status: 'pending', reward: { kind: 'none' }, week_key: bd, special: false,
         is_test: false, created_by: user.id
@@ -146,7 +146,7 @@ export default function App() {
       <button className={tab === id ? 'sel' : ''} onClick={() => setTab(id)} key={id}><I size={18}/>{label}</button>)}</nav>
     <main>{msg && <div className="msg">{msg}<button onClick={() => setMsg('')}>×</button></div>}
       {tab === 'order' && <div className="layout"><section><div className="eyebrow">STORE COUNTER</div><h1>New order</h1><h2>Cream Buns</h2>
-        <div className="products">{buns.map(p => <article key={p.id}><div className="product-photo" role="img" aria-label={p.name} style={{ backgroundImage: `url(${p.image})`, backgroundPosition: p.imagePosition }} /><b>{p.name}</b><strong>{money(p.price)}</strong><button onClick={() => add(p)}><Plus size={16}/> Add</button></article>)}</div>
+        <div className="products">{buns.map(p => <article key={p.id}><img className="product-image" src={p.image} alt={p.name} /><b>{p.name}</b><strong>{money(p.price)}</strong><button onClick={() => add(p)}><Plus size={16}/> Add</button></article>)}</div>
         <h2>Cream Pops · Combos</h2><div className="combos">{pops.map(p => <div key={p.id}><span><b>{p.name}</b><strong>{money(p.price)}</strong></span><button onClick={() => add(p)}><Plus/></button></div>)}</div>
         </section>
         <aside><h2>Current bill</h2><label>Customer name (optional)<input value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Customer name"/></label>
