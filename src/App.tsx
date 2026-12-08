@@ -34,6 +34,10 @@ export default function App() {
   const [cat, setCat] = useState('Ingredients');
   const [amt, setAmt] = useState('');
   const [note, setNote] = useState('');
+  const [dashBusy, setDashBusy] = useState(false);
+  const [dashError, setDashError] = useState('');
+  const [dash, setDash] = useState({ sales: 0, orders: 0, pending: 0, expenses: 0, balance: 0, topItems: [] as {name:string; qty:number}[] });
+  const businessToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const subtotal = cart.reduce((s, x) => s + x.p.price * x.q, 0);
   const totalItems = cart.reduce((s, x) => s + x.q, 0);
   const upiUri = `upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=${subtotal.toFixed(2)}&cu=INR&tn=BunPop%20Order`;
@@ -107,6 +111,38 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+
+  async function loadDashboard() {
+    if (!supabase) return;
+    setDashBusy(true); setDashError('');
+    try {
+      const results = await Promise.all([
+        supabase.from('bunpop_orders').select('id, net, payment_status').eq('business_date', businessToday).eq('is_test', false),
+        supabase.from('bunpop_expenses').select('amount').eq('business_date', businessToday)
+      ]);
+      const orders = results[0].data || [];
+      if (results[0].error) throw results[0].error;
+      if (results[1].error) throw results[1].error;
+      const paid = orders.filter((o:any) => o.payment_status === 'paid');
+      const pending = orders.filter((o:any) => o.payment_status === 'pending');
+      const sales = paid.reduce((sum:number, o:any) => sum + Number(o.net || 0), 0);
+      const pendingTotal = pending.reduce((sum:number, o:any) => sum + Number(o.net || 0), 0);
+      const expenseTotal = (results[1].data || []).reduce((sum:number, e:any) => sum + Number(e.amount || 0), 0);
+      let topItems: {name:string;qty:number}[] = [];
+      if (orders.length) {
+        const itemResult = await supabase.from('bunpop_order_items').select('name, qty').in('order_id', orders.map((o:any) => o.id));
+        if (itemResult.error) throw itemResult.error;
+        const totals = new Map<string,number>();
+        (itemResult.data || []).forEach((it:any) => totals.set(it.name, (totals.get(it.name) || 0) + Number(it.qty || 0)));
+        topItems = [...totals.entries()].map(([name,qty]) => ({name,qty})).sort((a,b) => b.qty-a.qty).slice(0,5);
+      }
+      setDash({ sales, orders: orders.length, pending: pendingTotal, expenses: expenseTotal, balance: sales-expenseTotal, topItems });
+    } catch (e:any) { setDashError(e.message || 'Could not load dashboard data.'); }
+    finally { setDashBusy(false); }
+  }
+
+  useEffect(() => { if (tab === 'dashboard' && authorized) loadDashboard(); }, [tab, authorized]);
+
   async function saveExpense() {
     if (!supabase) return;
     if (!Number.isInteger(+amt) || +amt <= 0) { setMsg('Enter a valid whole-number amount.'); return; }
@@ -158,7 +194,19 @@ export default function App() {
           <div className="total"><span>Items ({totalItems}) · Subtotal</span><b>{money(subtotal)}</b></div>{cart.length > 0 && <div className="payment-qr"><h3>Scan to pay with UPI</h3><img src={qrUrl} alt="Dynamic UPI payment QR code"/><b>{money(subtotal)}</b><small>Pay to BUN POP · 9196bunqr@fbl</small><small>QR amount updates with your cart. Confirm payment manually after checking your UPI app.</small></div>}<p className="reward">Scratch card and reward processing will be enabled after the secure server-side reward rules are connected.</p>
           <button className="primary" disabled={!cart.length || busy} onClick={save}>{busy ? 'Saving…' : 'Save order'}</button><button className="print" onClick={() => window.print()}><Printer size={16}/> Print preview</button>
         </aside></div>}
-      {tab === 'dashboard' && <><div className="eyebrow">BUSINESS OVERVIEW</div><h1>Dashboard</h1><p>Live sales and balances will appear after database report queries are connected.</p></>}
+      {tab === 'dashboard' && <><div className="eyebrow">BUSINESS OVERVIEW · {businessToday}</div><h1>Dashboard</h1>
+        <div className="dash-head"><span>Today's store performance</span><button className="refresh" onClick={loadDashboard} disabled={dashBusy}>{dashBusy ? 'Loading…' : 'Refresh'}</button></div>
+        {dashError && <div className="auth-error">{dashError}</div>}
+        <div className="dash-grid">
+          <div className="dash-card"><small>PAID SALES</small><b>{money(dash.sales)}</b><span>Confirmed paid orders</span></div>
+          <div className="dash-card"><small>ORDERS</small><b>{dash.orders}</b><span>Orders today</span></div>
+          <div className="dash-card"><small>PENDING PAYMENT</small><b>{money(dash.pending)}</b><span>Not counted as sales</span></div>
+          <div className="dash-card"><small>EXPENSES</small><b>{money(dash.expenses)}</b><span>Recorded today</span></div>
+          <div className="dash-card balance-card"><small>SALES LESS EXPENSES</small><b>{money(dash.balance)}</b><span>Based on paid sales only</span></div>
+        </div>
+        <div className="dash-lower"><section className="dash-panel"><h2>Top items today</h2>{dash.topItems.length ? dash.topItems.map(it => <div className="dash-item" key={it.name}><span>{it.name}</span><b>{it.qty}</b></div>) : <p className="dash-empty">No items recorded today yet.</p>}</section>
+        <section className="dash-panel"><h2>Payment note</h2><p className="dash-empty">Pending payments are shown separately and are not included in paid sales. Mark an order paid only after confirming receipt in your UPI or cash records.</p></section></div>
+      </>}
       {tab === 'expenses' && <><div className="eyebrow">COST CONTROL</div><h1>Add expense</h1><div className="form">
         <label>Category<select value={cat} onChange={e => setCat(e.target.value)}>{['Ingredients','Packaging','Gas','Transport','Utilities','Other'].map(v => <option key={v}>{v}</option>)}</select></label>
         <label>Amount (₹)<input value={amt} onChange={e => setAmt(e.target.value)} inputMode="numeric"/></label><label>Note<input value={note} onChange={e => setNote(e.target.value)}/></label>
