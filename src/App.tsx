@@ -1,21 +1,22 @@
 import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
+import { menuSprite } from './productImages';
 import { ShoppingBag, LayoutDashboard, Wallet, BarChart3, Plus, Minus, Trash2, Printer, Cloud, AlertCircle, LogOut, LockKeyhole } from 'lucide-react';
 
 type P = { id: string; name: string; price: number; kind: 'bun' | 'pop'; image: string; imagePosition: string };
 type L = { p: P; q: number };
 const buns: P[] = [
-  { id: 'pista-kunafa', name: 'Pista Kunafa', price: 149, kind: 'bun', image: '/images/pista-kunafa.svg', imagePosition: '0% 50%' },
-  { id: 'blueberry', name: 'Blueberry', price: 119, kind: 'bun', image: '/images/blueberry.svg', imagePosition: '16.7% 50%' },
-  { id: 'red-velvet', name: 'Red Velvet', price: 119, kind: 'bun', image: '/images/red-velvet.svg', imagePosition: '33.3% 50%' },
-  { id: 'white-chocolate', name: 'White Chocolate', price: 99, kind: 'bun', image: '/images/white-chocolate.svg', imagePosition: '50% 50%' },
-  { id: 'chocolate', name: 'Chocolate', price: 99, kind: 'bun', image: '/images/chocolate.svg', imagePosition: '66.7% 50%' }
+  { id: 'pista-kunafa', name: 'Pista Kunafa', price: 149, kind: 'bun', image: menuSprite, imagePosition: '0% 0%' },
+  { id: 'blueberry', name: 'Blueberry', price: 119, kind: 'bun', image: menuSprite, imagePosition: '25% 0%' },
+  { id: 'red-velvet', name: 'Red Velvet', price: 119, kind: 'bun', image: menuSprite, imagePosition: '50% 0%' },
+  { id: 'white-chocolate', name: 'White Chocolate', price: 99, kind: 'bun', image: menuSprite, imagePosition: '75% 0%' },
+  { id: 'chocolate', name: 'Chocolate', price: 99, kind: 'bun', image: menuSprite, imagePosition: '100% 0%' }
 ];
 const pops: P[] = [
-  { id: 'pop-4-standard', name: '4 Standard Pops', price: 99, kind: 'pop', image: '/images/pista-kunafa.svg', imagePosition: '83.3% 50%' },
-  { id: 'pop-3s-1p', name: '3 Standard + 1 Pistachio', price: 119, kind: 'pop', image: '/images/pista-kunafa.svg', imagePosition: '100% 50%' },
-  { id: 'pop-2s-2p', name: '2 Standard + 2 Pistachio', price: 129, kind: 'pop', image: '/images/pista-kunafa.svg', imagePosition: '83.3% 50%' },
-  { id: 'pop-4p', name: '4 Pistachio Pops', price: 169, kind: 'pop', image: '/images/pista-kunafa.svg', imagePosition: '100% 50%' }
+  { id: 'pop-4-standard', name: '4 Standard Pops', price: 99, kind: 'pop', image: menuSprite, imagePosition: '0% 100%' },
+  { id: 'pop-3s-1p', name: '3 Standard + 1 Pistachio', price: 119, kind: 'pop', image: menuSprite, imagePosition: '25% 100%' },
+  { id: 'pop-2s-2p', name: '2 Standard + 2 Pistachio', price: 129, kind: 'pop', image: menuSprite, imagePosition: '50% 100%' },
+  { id: 'pop-4p', name: '4 Pistachio Pops', price: 169, kind: 'pop', image: menuSprite, imagePosition: '100% 100%' }
 ];
 const money = (n: number) => '₹' + n.toLocaleString('en-IN');
 function getBusinessDate(date = new Date()) {
@@ -43,7 +44,7 @@ export default function App() {
   const [expenseRows, setExpenseRows] = useState<any[]>([]);
   const [expenseLoading, setExpenseLoading] = useState(false);
   const [reportFrom, setReportFrom] = useState(getBusinessDate());
-  const [reportTo, setReportTo] = useState(businessToday);
+  const [reportTo, setReportTo] = useState(getBusinessDate());
   const [reportData, setReportData] = useState<{orders:any[];expenses:any[];items:any[]}>({orders:[],expenses:[],items:[]});
   const [reportLoading, setReportLoading] = useState(false);
   const [reportError, setReportError] = useState('');
@@ -239,7 +240,7 @@ export default function App() {
       <button className={tab === id ? 'sel' : ''} onClick={() => setTab(id)} key={id}><I size={18}/>{label}</button>)}</nav>
     <main>{msg && <div className="msg">{msg}<button onClick={() => setMsg('')}>×</button></div>}
       {tab === 'order' && <div className="layout"><section><div className="eyebrow">STORE COUNTER</div><h1>New order</h1><h2>Cream Buns</h2>
-        <div className="products">{buns.map(p => <article key={p.id} className={quantityFor(p.id) ? 'in-cart' : ''}><div className="product-art"><img className="product-image" src={p.image} alt={p.name} onError={e => { e.currentTarget.style.display = 'none'; }} />{quantityFor(p.id) > 0 && <span className="item-count">{quantityFor(p.id)}</span>}</div><b>{p.name}</b><strong>{money(p.price)}</strong><button onClick={() => add(p)}><Plus size={16}/> {quantityFor(p.id) ? `Add · ${quantityFor(p.id)}` : 'Add'}</button></article>)}</div>
+        <div className="products">{buns.map(p => <article key={p.id} className={quantityFor(p.id) ? 'in-cart' : ''}><div className="product-art"><div className="product-image-sprite" role="img" aria-label={p.name} style={{ backgroundImage: `url(${p.image})`, backgroundPosition: p.imagePosition }} />{quantityFor(p.id) > 0 && <span className="item-count">{quantityFor(p.id)}</span>}</div><b>{p.name}</b><strong>{money(p.price)}</strong><button onClick={() => add(p)}><Plus size={16}/> {quantityFor(p.id) ? `Add · ${quantityFor(p.id)}` : 'Add'}</button></article>)}</div>
         <h2>Cream Pops · Combos</h2><div className="combos">{pops.map(p => <div key={p.id} className={quantityFor(p.id) ? 'in-cart' : ''}><span><b>{p.name}</b><strong>{money(p.price)}</strong></span><div className="combo-actions">{quantityFor(p.id) > 0 && <span className="item-count pop-count">{quantityFor(p.id)}</span>}<button onClick={() => add(p)}><Plus/></button></div></div>)}</div>
         </section>
         <aside className="receipt"><div className="receipt-head"><img src="/images/bunpop-mark.svg" alt="BunPop"/><small>BITE. CRUNCH. CREAM.</small><b>ORDER RECEIPT</b></div><h2>Current bill</h2><label>Customer name (optional)<input value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Customer name"/></label>
