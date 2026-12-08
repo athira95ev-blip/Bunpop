@@ -35,6 +35,10 @@ export default function App() {
   const [amt, setAmt] = useState('');
   const [note, setNote] = useState('');
   const subtotal = cart.reduce((s, x) => s + x.p.price * x.q, 0);
+  const totalItems = cart.reduce((s, x) => s + x.q, 0);
+  const upiUri = `upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=${subtotal.toFixed(2)}&cu=INR&tn=BunPop%20Order`;
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=10&data=${encodeURIComponent(upiUri)}`;
+  const quantityFor = (id: string) => cart.find(x => x.p.id === id)?.q || 0;
 
   async function checkAdmin() {
     if (!supabase) { setSessionReady(true); return; }
@@ -146,12 +150,12 @@ export default function App() {
       <button className={tab === id ? 'sel' : ''} onClick={() => setTab(id)} key={id}><I size={18}/>{label}</button>)}</nav>
     <main>{msg && <div className="msg">{msg}<button onClick={() => setMsg('')}>×</button></div>}
       {tab === 'order' && <div className="layout"><section><div className="eyebrow">STORE COUNTER</div><h1>New order</h1><h2>Cream Buns</h2>
-        <div className="products">{buns.map(p => <article key={p.id}><img className="product-image" src={p.image} alt={p.name} /><b>{p.name}</b><strong>{money(p.price)}</strong><button onClick={() => add(p)}><Plus size={16}/> Add</button></article>)}</div>
-        <h2>Cream Pops · Combos</h2><div className="combos">{pops.map(p => <div key={p.id}><span><b>{p.name}</b><strong>{money(p.price)}</strong></span><button onClick={() => add(p)}><Plus/></button></div>)}</div>
+        <div className="products">{buns.map(p => <article key={p.id} className={quantityFor(p.id) ? 'in-cart' : ''}><div className="product-art"><img className="product-image" src={p.image} alt={p.name} onError={e => { e.currentTarget.style.display = 'none'; }} />{quantityFor(p.id) > 0 && <span className="item-count">{quantityFor(p.id)}</span>}</div><b>{p.name}</b><strong>{money(p.price)}</strong><button onClick={() => add(p)}><Plus size={16}/> {quantityFor(p.id) ? `Add · ${quantityFor(p.id)}` : 'Add'}</button></article>)}</div>
+        <h2>Cream Pops · Combos</h2><div className="combos">{pops.map(p => <div key={p.id} className={quantityFor(p.id) ? 'in-cart' : ''}><span><b>{p.name}</b><strong>{money(p.price)}</strong></span><div className="combo-actions">{quantityFor(p.id) > 0 && <span className="item-count pop-count">{quantityFor(p.id)}</span>}<button onClick={() => add(p)}><Plus/></button></div></div>)}</div>
         </section>
         <aside><h2>Current bill</h2><label>Customer name (optional)<input value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Customer name"/></label>
           {cart.length ? cart.map(x => <div className="line" key={x.p.id}><span>{x.p.name}<small>{money(x.p.price)} each</small></span><div><button onClick={() => setCart(c => c.map(y => y.p.id === x.p.id ? {...y, q:y.q-1} : y).filter(y => y.q>0))}><Minus/></button>{x.q}<button onClick={() => add(x.p)}><Plus/></button><button onClick={() => setCart(c => c.filter(y => y.p.id !== x.p.id))}><Trash2/></button></div><b>{money(x.p.price*x.q)}</b></div>) : <p className="empty">Add menu items to begin.</p>}
-          <div className="total"><span>Subtotal</span><b>{money(subtotal)}</b></div><p className="reward">Scratch card and reward processing will be enabled after the secure server-side reward rules are connected.</p>
+          <div className="total"><span>Items ({totalItems}) · Subtotal</span><b>{money(subtotal)}</b></div>{cart.length > 0 && <div className="payment-qr"><h3>Scan to pay with UPI</h3><img src={qrUrl} alt="Dynamic UPI payment QR code"/><b>{money(subtotal)}</b><small>Pay to BUN POP · 9196bunqr@fbl</small><small>QR amount updates with your cart. Confirm payment manually after checking your UPI app.</small></div>}<p className="reward">Scratch card and reward processing will be enabled after the secure server-side reward rules are connected.</p>
           <button className="primary" disabled={!cart.length || busy} onClick={save}>{busy ? 'Saving…' : 'Save order'}</button><button className="print" onClick={() => window.print()}><Printer size={16}/> Print preview</button>
         </aside></div>}
       {tab === 'dashboard' && <><div className="eyebrow">BUSINESS OVERVIEW</div><h1>Dashboard</h1><p>Live sales and balances will appear after database report queries are connected.</p></>}
