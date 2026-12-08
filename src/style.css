@@ -28,3 +28,8 @@ nav button{white-space:nowrap;flex:0 0 auto}
   .history{padding:10px}
   .history table{min-width:540px}
 }
+
+/* Manual payment confirmation feedback and sound preference */
+.sound-toggle{border:1px solid #ffffff66;background:transparent;color:#fff;padding:8px 10px;border-radius:8px;font-size:11px;font-weight:700;white-space:nowrap}
+.msg{background:#eaf6e8;color:#245f2b;border:1px solid #cfe7c9;font-weight:700;line-height:1.5}
+@media(max-width:580px){.sound-toggle{font-size:9px;padding:7px 6px}.header-actions{gap:5px}}
