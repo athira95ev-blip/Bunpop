@@ -321,8 +321,8 @@ export default function App() {
     <form className="auth-card" onSubmit={signIn}>
       <div className="auth-mark"><LockKeyhole size={25}/></div>
       <div className="eyebrow">BUNPOP STORE MANAGER</div>
-      <h1>Owner login</h1>
-      <p>Sign in with your authorized BunPop account.</p>
+      <h1>BunPop login</h1>
+      <p>Sign in with your approved BunPop account.</p>
       {!supabase && <div className="auth-error">Supabase is not configured. Add the project URL and publishable key to the app environment.</div>}
       <label>Email address<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label>
       <label>Password<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
