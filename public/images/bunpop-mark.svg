@@ -1,9 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100">
-<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#fff0d2"/><stop offset="1" stop-color="#e9b36c"/></linearGradient></defs>
-<ellipse cx="60" cy="83" rx="43" ry="8" fill="#3e101b" opacity=".3"/>
-<path d="M18 72c-5-22 9-42 29-43 8-20 38-21 49 1 16 6 21 25 10 42-18 14-70 14-88 0z" fill="url(#g)" stroke="#f7dfb9" stroke-width="4"/>
-<path d="M26 55c10-19 24-22 35-18 12-11 29-6 37 8 8 2 12 9 10 17-18-8-25 7-39 0-14 10-25-5-43 3z" fill="#fff8e8"/>
-<path d="M48 41c8-13 21-14 29-4" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
-<g fill="#8c1e32"><circle cx="38" cy="30" r="2.5"/><circle cx="82" cy="25" r="2.5"/><circle cx="96" cy="45" r="2.2"/></g>
-<path d="M20 18l7 7m-7-7l-7 7M103 15l-6 7m6-7l7 7" stroke="#f4d7a9" stroke-width="3" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 120"><rect width="300" height="120" rx="16" fill="#741326"/><g transform="translate(12 17)"><path d="M9 51c0-23 18-39 43-39s43 16 43 39c0 12-13 21-43 21S9 63 9 51z" fill="#e7b77b" stroke="#fff1d8" stroke-width="4"/><path d="M19 44c7-17 19-24 33-24s28 8 34 24c-17 12-50 12-67 0z" fill="#fff6e7"/><path d="M35 34q12-15 23 0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/></g><text x="112" y="58" font-family="Georgia,serif" font-size="42" font-weight="bold" fill="#fff4e6">BunPop</text><text x="114" y="83" font-family="Arial,sans-serif" font-size="12" letter-spacing="2.5" fill="#f7d9c9">BITE. CRUNCH. CREAM.</text></svg>
