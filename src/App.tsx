@@ -33,7 +33,7 @@ export default function App() {
   const [staffEmail, setStaffEmail] = useState('');
   const [staffRows, setStaffRows] = useState<any[]>([]);
   const [staffLoading, setStaffLoading] = useState(false);
-  const [email, setEmail] = useState('bunpophyd@gmail.com');
+  const [email, setEmail] = useState('shyamev3@gmail.com');
   const [password, setPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
