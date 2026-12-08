@@ -179,7 +179,7 @@ export default function App() {
   </div>;
 
   return <div className="app">
-    <header><div className="logo"><img src="/images/bunpop-mark.svg" alt="BunPop mark"/><span><b>BunPop</b><small>Bite. Crunch. Cream.</small></span></div>
+    <header><div className="logo"><img src="/images/bunpop-mark.svg" alt="BunPop — Bite. Crunch. Cream."/></div>
       <div className="header-actions"><span className="status"><Cloud size={15}/> Cloud connected</span><button className="logout" onClick={signOut}><LogOut size={15}/> Sign out</button></div>
     </header>
     <nav>{[['order', ShoppingBag, 'New Order'], ['dashboard', LayoutDashboard, 'Dashboard'], ['expenses', Wallet, 'Expenses'], ['reports', BarChart3, 'Reports']].map(([id, I, label]: any) =>
