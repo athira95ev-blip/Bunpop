@@ -6,10 +6,10 @@ type P = { id: string; name: string; price: number; kind: 'bun' | 'pop'; image: 
 type L = { p: P; q: number };
 const buns: P[] = [
   { id: 'pista-kunafa', name: 'Pista Kunafa', price: 149, kind: 'bun', image: '/images/pista-kunafa.svg', imagePosition: '0% 50%' },
-  { id: 'blueberry', name: 'Blueberry', price: 119, kind: 'bun', image: '/images/pista-kunafa.svg', imagePosition: '16.7% 50%' },
-  { id: 'red-velvet', name: 'Red Velvet', price: 119, kind: 'bun', image: '/images/pista-kunafa.svg', imagePosition: '33.3% 50%' },
-  { id: 'white-chocolate', name: 'White Chocolate', price: 99, kind: 'bun', image: '/images/pista-kunafa.svg', imagePosition: '50% 50%' },
-  { id: 'chocolate', name: 'Chocolate', price: 99, kind: 'bun', image: '/images/pista-kunafa.svg', imagePosition: '66.7% 50%' }
+  { id: 'blueberry', name: 'Blueberry', price: 119, kind: 'bun', image: '/images/blueberry.svg', imagePosition: '16.7% 50%' },
+  { id: 'red-velvet', name: 'Red Velvet', price: 119, kind: 'bun', image: '/images/red-velvet.svg', imagePosition: '33.3% 50%' },
+  { id: 'white-chocolate', name: 'White Chocolate', price: 99, kind: 'bun', image: '/images/white-chocolate.svg', imagePosition: '50% 50%' },
+  { id: 'chocolate', name: 'Chocolate', price: 99, kind: 'bun', image: '/images/chocolate.svg', imagePosition: '66.7% 50%' }
 ];
 const pops: P[] = [
   { id: 'pop-4-standard', name: '4 Standard Pops', price: 99, kind: 'pop', image: '/images/pista-kunafa.svg', imagePosition: '83.3% 50%' },
