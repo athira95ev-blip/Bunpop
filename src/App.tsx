@@ -2,20 +2,20 @@ import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import { ShoppingBag, LayoutDashboard, Wallet, BarChart3, Plus, Minus, Trash2, Printer, Cloud, AlertCircle, LogOut, LockKeyhole } from 'lucide-react';
 
-type P = { id: string; name: string; price: number; kind: 'bun' | 'pop'; image: string };
+type P = { id: string; name: string; price: number; kind: 'bun' | 'pop'; image: string; imagePosition: string };
 type L = { p: P; q: number };
 const buns: P[] = [
-  { id: 'pista-kunafa', name: 'Pista Kunafa', price: 149, kind: 'bun', image: '/images/bun-pistachio.jpg' },
-  { id: 'blueberry', name: 'Blueberry', price: 119, kind: 'bun', image: '/images/bun-blueberry.jpg' },
-  { id: 'red-velvet', name: 'Red Velvet', price: 119, kind: 'bun', image: '/images/bun-red-velvet.jpg' },
-  { id: 'white-chocolate', name: 'White Chocolate', price: 99, kind: 'bun', image: '/images/bun-white-chocolate.jpg' },
-  { id: 'chocolate', name: 'Chocolate', price: 99, kind: 'bun', image: '/images/bun-chocolate.jpg' }
+  { id: 'pista-kunafa', name: 'Pista Kunafa', price: 149, kind: 'bun', image: '/images/bunpop-products.svg', imagePosition: '0% 50%' },
+  { id: 'blueberry', name: 'Blueberry', price: 119, kind: 'bun', image: '/images/bunpop-products.svg', imagePosition: '16.7% 50%' },
+  { id: 'red-velvet', name: 'Red Velvet', price: 119, kind: 'bun', image: '/images/bunpop-products.svg', imagePosition: '33.3% 50%' },
+  { id: 'white-chocolate', name: 'White Chocolate', price: 99, kind: 'bun', image: '/images/bunpop-products.svg', imagePosition: '50% 50%' },
+  { id: 'chocolate', name: 'Chocolate', price: 99, kind: 'bun', image: '/images/bunpop-products.svg', imagePosition: '66.7% 50%' }
 ];
 const pops: P[] = [
-  { id: 'pop-4-standard', name: '4 Standard Pops', price: 99, kind: 'pop', image: '/images/pops-flavours.jpg' },
-  { id: 'pop-3s-1p', name: '3 Standard + 1 Pistachio', price: 119, kind: 'pop', image: '/images/pops-assortment.jpg' },
-  { id: 'pop-2s-2p', name: '2 Standard + 2 Pistachio', price: 129, kind: 'pop', image: '/images/pops-assortment.jpg' },
-  { id: 'pop-4p', name: '4 Pistachio Pops', price: 169, kind: 'pop', image: '/images/pops-assortment.jpg' }
+  { id: 'pop-4-standard', name: '4 Standard Pops', price: 99, kind: 'pop', image: '/images/bunpop-products.svg', imagePosition: '83.3% 50%' },
+  { id: 'pop-3s-1p', name: '3 Standard + 1 Pistachio', price: 119, kind: 'pop', image: '/images/bunpop-products.svg', imagePosition: '100% 50%' },
+  { id: 'pop-2s-2p', name: '2 Standard + 2 Pistachio', price: 129, kind: 'pop', image: '/images/bunpop-products.svg', imagePosition: '83.3% 50%' },
+  { id: 'pop-4p', name: '4 Pistachio Pops', price: 169, kind: 'pop', image: '/images/bunpop-products.svg', imagePosition: '100% 50%' }
 ];
 const money = (n: number) => '₹' + n.toLocaleString('en-IN');
 
@@ -139,16 +139,16 @@ export default function App() {
   </div>;
 
   return <div className="app">
-    <header><div className="logo"><img src="/images/bunpop-menu-poster.jpg"/><span><b>BunPop</b><small>Bite. Crunch. Cream.</small></span></div>
+    <header><div className="logo"><img src="/images/bunpop-mark.svg" alt="BunPop mark"/><span><b>BunPop</b><small>Bite. Crunch. Cream.</small></span></div>
       <div className="header-actions"><span className="status"><Cloud size={15}/> Cloud connected</span><button className="logout" onClick={signOut}><LogOut size={15}/> Sign out</button></div>
     </header>
     <nav>{[['order', ShoppingBag, 'New Order'], ['dashboard', LayoutDashboard, 'Dashboard'], ['expenses', Wallet, 'Expenses'], ['reports', BarChart3, 'Reports']].map(([id, I, label]: any) =>
       <button className={tab === id ? 'sel' : ''} onClick={() => setTab(id)} key={id}><I size={18}/>{label}</button>)}</nav>
     <main>{msg && <div className="msg">{msg}<button onClick={() => setMsg('')}>×</button></div>}
       {tab === 'order' && <div className="layout"><section><div className="eyebrow">STORE COUNTER</div><h1>New order</h1><h2>Cream Buns</h2>
-        <div className="products">{buns.map(p => <article key={p.id}><img src={p.image}/><b>{p.name}</b><strong>{money(p.price)}</strong><button onClick={() => add(p)}><Plus size={16}/> Add</button></article>)}</div>
+        <div className="products">{buns.map(p => <article key={p.id}><img src={p.image} style={{ objectPosition: p.imagePosition }} alt={p.name}/><b>{p.name}</b><strong>{money(p.price)}</strong><button onClick={() => add(p)}><Plus size={16}/> Add</button></article>)}</div>
         <h2>Cream Pops · Combos</h2><div className="combos">{pops.map(p => <div key={p.id}><span><b>{p.name}</b><strong>{money(p.price)}</strong></span><button onClick={() => add(p)}><Plus/></button></div>)}</div>
-        <img className="poster" src="/images/bunpop-menu-poster.jpg"/></section>
+        </section>
         <aside><h2>Current bill</h2><label>Customer name (optional)<input value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Customer name"/></label>
           {cart.length ? cart.map(x => <div className="line" key={x.p.id}><span>{x.p.name}<small>{money(x.p.price)} each</small></span><div><button onClick={() => setCart(c => c.map(y => y.p.id === x.p.id ? {...y, q:y.q-1} : y).filter(y => y.q>0))}><Minus/></button>{x.q}<button onClick={() => add(x.p)}><Plus/></button><button onClick={() => setCart(c => c.filter(y => y.p.id !== x.p.id))}><Trash2/></button></div><b>{money(x.p.price*x.q)}</b></div>) : <p className="empty">Add menu items to begin.</p>}
           <div className="total"><span>Subtotal</span><b>{money(subtotal)}</b></div><p className="reward">Scratch card and reward processing will be enabled after the secure server-side reward rules are connected.</p>
