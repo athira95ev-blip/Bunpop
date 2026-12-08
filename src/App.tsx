@@ -36,7 +36,7 @@ export default function App() {
   const [note, setNote] = useState('');
   const [expenseRows, setExpenseRows] = useState<any[]>([]);
   const [expenseLoading, setExpenseLoading] = useState(false);
-  const [reportFrom, setReportFrom] = useState(businessToday);
+  const [reportFrom, setReportFrom] = useState(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()));
   const [reportTo, setReportTo] = useState(businessToday);
   const [reportData, setReportData] = useState<{orders:any[];expenses:any[];items:any[]}>({orders:[],expenses:[],items:[]});
   const [reportLoading, setReportLoading] = useState(false);
@@ -174,6 +174,8 @@ export default function App() {
     finally { setReportLoading(false); }
   }
 
+  function printA4Report() { document.body.classList.add('print-a4'); window.addEventListener('afterprint', () => document.body.classList.remove('print-a4'), { once: true }); window.print(); }
+
   function exportReport() {
     const rows=[['Type','Date','Reference','Customer/Category','Item/Note','Quantity','Amount','Payment status'],
       ...reportData.orders.map(o=>['Order',o.business_date,o.order_number||o.id,o.customer_name||'', '', '',o.net,o.payment_status]),
@@ -190,7 +192,7 @@ export default function App() {
 
   async function saveExpense() {
     if (!supabase) return;
-    if (!Number.isInteger(+amt) || +amt <= 0) { setMsg('Enter a valid whole-number amount.'); return; }
+    if (!Number.isFinite(+amt) || +amt <= 0) { setMsg('Enter a valid expense amount.'); return; }
     setBusy(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -266,7 +268,7 @@ export default function App() {
           <h2>Orders ({reportData.orders.length})</h2><div className="table-wrap"><table><thead><tr><th>Date / Order</th><th>Payment</th><th>Amount</th></tr></thead><tbody>{reportData.orders.map(o=><tr key={o.id}><td>{o.business_date}<small>{o.order_number||o.id.slice(0,8)} · {o.customer_name||'Walk-in'}</small></td><td>{o.payment_status}</td><td>{money(Number(o.net||0))}</td></tr>)}</tbody></table></div>
           <h2>Items sold</h2>{reportItems.length?<div className="table-wrap"><table><thead><tr><th>Item</th><th>Qty</th></tr></thead><tbody>{reportItems.map(([name,qty]:any)=><tr key={name}><td>{name}</td><td>{qty}</td></tr>)}</tbody></table></div>:<p className="dash-empty">No items in this period.</p>}
           <h2>Expense details ({reportData.expenses.length})</h2>{reportData.expenses.length?<div className="table-wrap"><table><thead><tr><th>Date / Category</th><th>Note</th><th>Amount</th></tr></thead><tbody>{reportData.expenses.map(e=><tr key={e.id}><td>{e.business_date}<small>{e.category}</small></td><td>{e.note||'—'}</td><td>{money(Number(e.amount))}</td></tr>)}</tbody></table></div>:<p className="dash-empty">No expenses in this period.</p>}
-        </section><div className="report-actions"><button className="refresh" onClick={exportReport}>Export CSV</button><button className="primary" onClick={()=>window.print()}>Print A4 report</button></div></>}
+        </section><div className="report-actions"><button className="refresh" onClick={exportReport}>Export CSV</button><button className="primary" onClick={printA4Report}>Print A4 report</button></div></>}
     </main><footer>BUNPOP STORE MANAGER <span>Fresh standalone starter</span></footer>
   </div>;
 }
