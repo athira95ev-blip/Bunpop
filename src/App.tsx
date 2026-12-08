@@ -181,7 +181,7 @@ export default function App() {
       ...reportData.orders.map(o=>['Order',o.business_date,o.order_number||o.id,o.customer_name||'', '', '',o.net,o.payment_status]),
       ...reportData.items.map(i=>['Item','','', '',i.name,i.qty,i.unit_price,'']),
       ...reportData.expenses.map(e=>['Expense',e.business_date,e.id,e.category,e.note||'','',e.amount,''])];
-    const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
+    const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
     const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'})); const a=document.createElement('a'); a.href=url; a.download=`bunpop-report-${reportFrom}-to-${reportTo}.csv`; a.click(); URL.revokeObjectURL(url);
   }
 
