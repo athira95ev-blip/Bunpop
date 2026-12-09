@@ -76,6 +76,8 @@ export default function App() {
   const [displayPin, setDisplayPin] = useState('');
   const [displayError, setDisplayError] = useState('');
   const [displayData, setDisplayData] = useState<any>({ mode: 'idle' });
+  const [displayConnection, setDisplayConnection] = useState('Connecting…');
+  const [lastAnnouncedOrder, setLastAnnouncedOrder] = useState('');
   const [creativeIndex, setCreativeIndex] = useState(0);
   const [displayLinkCopied, setDisplayLinkCopied] = useState(false);
   const subtotal = cart.reduce((s, x) => s + x.p.price * x.q, 0);
@@ -109,10 +111,21 @@ export default function App() {
     const client = supabase;
     const channel = client.channel('bunpop-customer-display-' + displayKey, { config: { broadcast: { self: false } } });
     channel.on('broadcast', { event: 'display_update' }, ({ payload }) => {
-      setDisplayData(payload || { mode: 'idle' });
-    }).subscribe();
+      const next = payload || { mode: 'idle' };
+      setDisplayData(next);
+      setDisplayConnection('Connected');
+      if (next.mode === 'announcement' && next.orderNumber && next.orderNumber !== lastAnnouncedOrder) {
+        setLastAnnouncedOrder(next.orderNumber);
+        const names = (next.items || []).map((item:any) => String(item.qty) + ' ' + item.name).join(', ');
+        if ('speechSynthesis' in window && names) {
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance('BunPop order. ' + names + '. Thank you!');
+          utterance.lang = 'en-IN'; utterance.rate = 0.92; window.speechSynthesis.speak(utterance);
+        }
+      }
+    }).subscribe(status => { setDisplayConnection(status === 'SUBSCRIBED' ? 'Connected' : status); });
     return () => { client.removeChannel(channel); };
-  }, [displayMode, displayAuthenticated, displayKey]);
+  }, [displayMode, displayAuthenticated, displayKey, lastAnnouncedOrder]);
 
   useEffect(() => {
     if (displayMode || !supabase || !authorized || !displayKey) return;
@@ -145,10 +158,13 @@ export default function App() {
   }, [displayMode, displayAuthenticated, displayData.mode]);
 
   useEffect(() => {
-    if (!displayMode || displayData.mode !== 'thankyou') return;
-    const timer = window.setTimeout(() => setDisplayData({ mode: 'idle' }), 6500);
+    if (!displayMode || !['thankyou','announcement'].includes(displayData.mode)) return;
+    const timer = window.setTimeout(() => {
+      if (displayData.mode === 'announcement' && displayData.nextMode === 'payment') setDisplayData({ mode: 'payment', amount: displayData.amount, upiUri: displayData.upiUri });
+      else setDisplayData({ mode: 'idle' });
+    }, displayData.mode === 'announcement' ? 4500 : 6500);
     return () => window.clearTimeout(timer);
-  }, [displayMode, displayData.mode]);
+  }, [displayMode, displayData.mode, displayData.nextMode]);
 
   async function signIn(e: React.FormEvent) {
     e.preventDefault();
@@ -230,6 +246,20 @@ export default function App() {
       }
       setCart([]); setCustomer('');
       setMsg('Order confirmed and saved successfully.');
+      if (displayKey) {
+        const client = supabase;
+        const channel = client.channel('bunpop-customer-display-' + displayKey, { config: { broadcast: { self: false } } });
+        const announcement:any = { mode: 'announcement', orderNumber: savedBill.orderNumber, items: savedBill.items.map((item:any) => ({ name: item.name, qty: item.qty })), amount: savedBill.total, nextMode: savedBill.paymentMethod === 'upi' && savedBill.paymentStatus !== 'paid' ? 'payment' : 'idle', upiUri: 'upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=' + Number(savedBill.total).toFixed(2) + '&cu=INR&tn=' + encodeURIComponent(savedBill.orderNumber) };
+        channel.subscribe(async status => {
+          if (status === 'SUBSCRIBED') {
+            await channel.send({ type: 'broadcast', event: 'display_update', payload: announcement });
+            window.setTimeout(async () => {
+              await channel.send({ type: 'broadcast', event: 'display_update', payload: announcement.nextMode === 'payment' ? { mode: 'payment', amount: announcement.amount, upiUri: announcement.upiUri } : { mode: 'idle' } });
+              await client.removeChannel(channel);
+            }, 4500);
+          }
+        });
+      }
       setSavedBill((current:any) => current ? { ...current, confirmed: true } : null);
       if (tab === 'orders') loadOrders();
     } catch (e:any) { setMsg(e.message || 'Order save failed.'); }
@@ -474,7 +504,7 @@ export default function App() {
     ];
     return <div className="customer-display">
       <div className="display-top"><img src="/images/bunpop-mark.svg" alt="BunPop"/><span>BITE. CRUNCH. CREAM.</span></div>
-      {displayData.mode === 'payment' ? <section className="display-payment">
+      {displayData.mode === 'announcement' ? <section className="display-thankyou"><div className="display-eyebrow">NEW BUNPOP ORDER · {displayData.orderNumber}</div><h1>We’re preparing your treats! 💗</h1><div className="display-order-items">{(displayData.items || []).map((item:any,i:number)=><p key={i}><b>{item.qty} ×</b> {item.name}</p>)}</div><p>Thank you for choosing BunPop!</p></section> : displayData.mode === 'payment' ? <section className="display-payment">
         <div className="display-eyebrow">THANK YOU FOR CHOOSING BUNPOP</div><h1>Scan to pay 💗</h1>
         <div className="display-amount">{money(Number(displayData.amount || 0))}</div>
         <img className="display-qr" src={`https://api.qrserver.com/v1/create-qr-code/?size=520x520&margin=18&data=${encodeURIComponent(displayData.upiUri || '')}`} alt="UPI payment QR"/>
