@@ -64,6 +64,13 @@ export default function App() {
   const [dash, setDash] = useState({ sales: 0, orders: 0, pending: 0, expenses: 0, balance: 0, topItems: [] as {name:string; qty:number}[] });
   const businessToday = getBusinessDate();
   const displayMode = new URLSearchParams(window.location.search).get('display') === '1';
+  const [displayKey] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('display') === '1') return params.get('key') || '';
+    let key = localStorage.getItem('bunpop_display_key');
+    if (!key) { key = crypto.randomUUID(); localStorage.setItem('bunpop_display_key', key); }
+    return key;
+  });
   const [displayAuthenticated, setDisplayAuthenticated] = useState(false);
   const [displayLogin, setDisplayLogin] = useState('');
   const [displayPin, setDisplayPin] = useState('');
@@ -98,17 +105,17 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!displayMode || !displayAuthenticated || !supabase) return;
-    const channel = supabase.channel('bunpop-customer-display', { config: { broadcast: { self: false } } });
+    if (!displayMode || !displayAuthenticated || !supabase || !displayKey) return;
+    const channel = supabase.channel('bunpop-customer-display-' + displayKey, { config: { broadcast: { self: false } } });
     channel.on('broadcast', { event: 'display_update' }, ({ payload }) => {
       setDisplayData(payload || { mode: 'idle' });
     }).subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, [displayMode, displayAuthenticated]);
+  }, [displayMode, displayAuthenticated, displayKey]);
 
   useEffect(() => {
-    if (displayMode || !supabase || !authorized) return;
-    const channel = supabase.channel('bunpop-customer-display', { config: { broadcast: { self: false } } });
+    if (displayMode || !supabase || !authorized || !displayKey) return;
+    const channel = supabase.channel('bunpop-customer-display-' + displayKey, { config: { broadcast: { self: false } } });
     const payload = cart.length > 0 && paymentMethod === 'upi'
       ? { mode: 'payment', amount: subtotal, upiUri: `upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=${subtotal.toFixed(2)}&cu=INR&tn=BunPop%20Order` }
       : { mode: 'idle' };
@@ -116,7 +123,7 @@ export default function App() {
       if (status === 'SUBSCRIBED') await channel.send({ type: 'broadcast', event: 'display_update', payload });
     });
     return () => { supabase.removeChannel(channel); };
-  }, [displayMode, authorized, cart, paymentMethod, subtotal]);
+  }, [displayMode, authorized, displayKey, cart, paymentMethod, subtotal]);
 
   useEffect(() => {
     if (!displayMode || !displayAuthenticated || displayData.mode === 'payment') return;
@@ -461,7 +468,7 @@ export default function App() {
 
   return <div className="app">
     <header><div className="logo"><img src="/images/bunpop-mark.svg" alt="BunPop — Bite. Crunch. Cream."/></div>
-      <div className="header-actions"><button className="sound-toggle" onClick={async()=>{const link=window.location.origin+window.location.pathname+'?display=1';try{await navigator.clipboard.writeText(link);setDisplayLinkCopied(true);window.setTimeout(()=>setDisplayLinkCopied(false),2500);}catch{window.open(link,'_blank');}}}>{displayLinkCopied?'Display link copied':'Customer display ↗'}</button><span className="status"><Cloud size={15}/> Cloud connected</span><button className="sound-toggle" aria-pressed={paymentSoundEnabled} onClick={() => setPaymentSoundEnabled(v => !v)}>{paymentSoundEnabled ? '♪ Sound on' : '♪ Sound off'}</button><button className="logout" onClick={signOut}><LogOut size={15}/> Sign out</button></div>
+      <div className="header-actions"><button className="sound-toggle" onClick={async()=>{const link=window.location.origin+window.location.pathname+'?display=1&key='+encodeURIComponent(displayKey);try{await navigator.clipboard.writeText(link);setDisplayLinkCopied(true);window.setTimeout(()=>setDisplayLinkCopied(false),2500);}catch{window.open(link,'_blank');}}}>{displayLinkCopied?'Display link copied':'Customer display ↗'}</button><span className="status"><Cloud size={15}/> Cloud connected</span><button className="sound-toggle" aria-pressed={paymentSoundEnabled} onClick={() => setPaymentSoundEnabled(v => !v)}>{paymentSoundEnabled ? '♪ Sound on' : '♪ Sound off'}</button><button className="logout" onClick={signOut}><LogOut size={15}/> Sign out</button></div>
     </header>
     <nav>{[[ 'order', ShoppingBag, 'New Order'], ['orders', ShoppingBag, 'Orders'], ['dashboard', LayoutDashboard, 'Dashboard'], ['expenses', Wallet, 'Expenses'], ['reports', BarChart3, 'Reports'], ...(userRole === 'owner' ? [['users', LockKeyhole, 'Users']] : [])].map(([id, I, label]: any) =>
       <button className={tab === id ? 'sel' : ''} onClick={() => setTab(id)} key={id}><I size={18}/>{label}</button>)}</nav>
