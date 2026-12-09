@@ -106,23 +106,25 @@ export default function App() {
 
   useEffect(() => {
     if (!displayMode || !displayAuthenticated || !supabase || !displayKey) return;
-    const channel = supabase.channel('bunpop-customer-display-' + displayKey, { config: { broadcast: { self: false } } });
+    const client = supabase;
+    const channel = client.channel('bunpop-customer-display-' + displayKey, { config: { broadcast: { self: false } } });
     channel.on('broadcast', { event: 'display_update' }, ({ payload }) => {
       setDisplayData(payload || { mode: 'idle' });
     }).subscribe();
-    return () => { supabase.removeChannel(channel); };
+    return () => { client.removeChannel(channel); };
   }, [displayMode, displayAuthenticated, displayKey]);
 
   useEffect(() => {
     if (displayMode || !supabase || !authorized || !displayKey) return;
-    const channel = supabase.channel('bunpop-customer-display-' + displayKey, { config: { broadcast: { self: false } } });
+    const client = supabase;
+    const channel = client.channel('bunpop-customer-display-' + displayKey, { config: { broadcast: { self: false } } });
     const payload = cart.length > 0 && paymentMethod === 'upi'
       ? { mode: 'payment', amount: subtotal, upiUri: `upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=${subtotal.toFixed(2)}&cu=INR&tn=BunPop%20Order` }
       : { mode: 'idle' };
     channel.subscribe(async (status) => {
       if (status === 'SUBSCRIBED') await channel.send({ type: 'broadcast', event: 'display_update', payload });
     });
-    return () => { supabase.removeChannel(channel); };
+    return () => { client.removeChannel(channel); };
   }, [displayMode, authorized, displayKey, cart, paymentMethod, subtotal]);
 
   useEffect(() => {
