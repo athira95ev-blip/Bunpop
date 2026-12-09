@@ -111,49 +111,66 @@ export default function App() {
     return found ? c.map(x => x.p.id === p.id ? { ...x, q: x.q + 1 } : x) : [...c, { p, q: 1 }];
   });
 
-  async function save() {
-    if (!supabase || !cart.length) return;
+  function save() {
+    if (!cart.length) return;
+    const now = new Date();
+    const billItems = cart.map(x => ({ id: x.p.id, kind: x.p.kind, name: x.p.name, qty: x.q, unitPrice: x.p.price, lineTotal: x.p.price * x.q }));
+    const billTotal = billItems.reduce((sum, item) => sum + item.lineTotal, 0);
+    const sweetMessages = [
+      'A little sweetness goes a long way! Thanks for choosing BunPop! 💗😊',
+      'You made our day extra sweet! See you again soon! 🥰🍞',
+      'Sending you a pocketful of smiles and chocolatey happiness! 🍫✨',
+      'Stay sweet, keep smiling, and enjoy every bite! 😋💕',
+      'Made with love, packed with happiness. Thank you! 💖🌈'
+    ];
+    setSavedBill({
+      orderNumber: 'BP-' + now.getTime(), createdAt: now.toISOString(), businessDate: getBusinessDate(now),
+      customerName: customer.trim() || 'Walk-in customer', items: billItems, total: billTotal,
+      paymentMethod, paymentStatus, thankYou: sweetMessages[Math.floor(Math.random() * sweetMessages.length)]
+    });
+  }
+
+  function backToEditOrder() {
+    if (!savedBill) return;
+    const allProducts = [...buns, ...pops];
+    setCart(savedBill.items.map((item:any) => {
+      const product = allProducts.find(p => p.id === item.id);
+      return product ? { p: product, q: item.qty } : null;
+    }).filter(Boolean) as L[]);
+    setCustomer(savedBill.customerName === 'Walk-in customer' ? '' : savedBill.customerName);
+    setPaymentMethod(savedBill.paymentMethod);
+    setPaymentStatus(savedBill.paymentStatus);
+    setSavedBill(null);
+  }
+
+  async function confirmSaveOrder() {
+    if (!supabase || !savedBill || busy) return;
     setBusy(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw Error('Please sign in again.');
-      const now = new Date();
-      const bd = getBusinessDate(now);
       const id = crypto.randomUUID();
       const { error } = await supabase.from('bunpop_orders').insert({
-        id, created_at: now.toISOString(), order_number: 'BP-' + Date.now(), business_date: bd, customer_name: customer || null,
-        subtotal, free_bun_discount: 0, reward_discount: 0, net: subtotal, payment_method: paymentMethod,
-        payment_status: paymentStatus, reward: { kind: 'none' },
- week_key: bd, special: false,
+        id, created_at: savedBill.createdAt, order_number: savedBill.orderNumber,
+        business_date: savedBill.businessDate, customer_name: savedBill.customerName === 'Walk-in customer' ? null : savedBill.customerName,
+        subtotal: savedBill.total, free_bun_discount: 0, reward_discount: 0, net: savedBill.total,
+        payment_method: savedBill.paymentMethod, payment_status: savedBill.paymentStatus,
+        reward: { kind: 'none' }, week_key: savedBill.businessDate, special: false,
         is_test: false, created_by: user.id
       });
       if (error) throw error;
       const { error: itemError } = await supabase.from('bunpop_order_items').insert(
-        cart.map(x => ({ order_id: id, item_id: x.p.id, name: x.p.name, unit_price: x.p.price, qty: x.q, kind: x.p.kind }))
+        savedBill.items.map((item:any) => ({ order_id: id, item_id: item.id, name: item.name, unit_price: item.unitPrice, qty: item.qty, kind: item.kind }))
       );
-      if (itemError) throw itemError;
-      const billItems = cart.map(x => ({ name: x.p.name, qty: x.q, unitPrice: x.p.price, lineTotal: x.p.price * x.q }));
-      const billTotal = billItems.reduce((sum, item) => sum + item.lineTotal, 0);
-      const sweetMessages = [
-        'A little sweetness goes a long way! Thanks for choosing BunPop! 💗😊',
-        'You made our day extra sweet! See you again soon! 🥰🍞',
-        'Sending you a pocketful of smiles and chocolatey happiness! 🍫✨',
-        'Stay sweet, keep smiling, and enjoy every bite! 😋💕',
-        'Made with love, packed with happiness. Thank you! 💖🌈'
-      ];
-      setSavedBill({
-        orderNumber: 'BP-' + now.getTime(),
-        createdAt: now.toISOString(),
-        businessDate: bd,
-        customerName: customer.trim() || 'Walk-in customer',
-        items: billItems,
-        total: billTotal,
-        paymentMethod,
-        paymentStatus,
-        thankYou: sweetMessages[Math.floor(Math.random() * sweetMessages.length)]
-      });
-      setCart([]); setCustomer(''); setMsg('Order saved successfully. Your BunPop bill is ready!'); if (tab === 'orders') loadOrders();
-    } catch (e: any) { setMsg(e.message || 'Order save failed.'); }
+      if (itemError) {
+        await supabase.from('bunpop_orders').delete().eq('id', id);
+        throw itemError;
+      }
+      setCart([]); setCustomer('');
+      setMsg('Order confirmed and saved successfully.');
+      setSavedBill((current:any) => current ? { ...current, confirmed: true } : null);
+      if (tab === 'orders') loadOrders();
+    } catch (e:any) { setMsg(e.message || 'Order save failed.'); }
     finally { setBusy(false); }
   }
 
@@ -438,7 +455,11 @@ export default function App() {
           <div className="bill-sweet-note"><span>💌 A SWEET NOTE FROM BUNPOP</span><p>{savedBill.thankYou}</p></div>
           <div className="bill-footer">Baked with love. Served with a smile. 😊<br/>Come back for another happy bite! 🍩💞</div>
         </section>
-        <div className="bill-actions"><button className="print" onClick={()=>window.print()}><Printer size={16}/> Print bill</button><button className="primary" onClick={()=>setSavedBill(null)}>Done · New order</button></div>
+        <div className="bill-actions bill-actions-stack">
+          {!savedBill.confirmed && <button className="bill-back" onClick={backToEditOrder} disabled={busy}>← Back to Edit Order</button>}
+          {savedBill.confirmed ? <button className="primary" onClick={()=>setSavedBill(null)}>Done · New order</button> : <button className="primary" onClick={confirmSaveOrder} disabled={busy}>{busy ? 'Saving…' : 'Confirm & Save Order'}</button>}
+          <button className="print" onClick={()=>window.print()}><Printer size={16}/> Print bill</button>
+        </div>
       </div>}
     </main><footer>BUNPOP STORE MANAGER <span>Fresh standalone starter</span></footer>
   </div>;
