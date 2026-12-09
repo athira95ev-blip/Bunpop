@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import { menuSprite } from './productImages';
 import { ShoppingBag, LayoutDashboard, Wallet, BarChart3, Plus, Minus, Trash2, Printer, Cloud, AlertCircle, LogOut, LockKeyhole } from 'lucide-react';
@@ -77,7 +77,8 @@ export default function App() {
   const [displayError, setDisplayError] = useState('');
   const [displayData, setDisplayData] = useState<any>({ mode: 'idle' });
   const [displayConnection, setDisplayConnection] = useState('Connecting…');
-  const [lastAnnouncedOrder, setLastAnnouncedOrder] = useState('');
+  const lastAnnouncedOrderRef = useRef('');
+  const [cashierDisplayOverride, setCashierDisplayOverride] = useState<any>(null);
   const [creativeIndex, setCreativeIndex] = useState(0);
   const [displayLinkCopied, setDisplayLinkCopied] = useState(false);
   const subtotal = cart.reduce((s, x) => s + x.p.price * x.q, 0);
@@ -114,8 +115,8 @@ export default function App() {
       const next = payload || { mode: 'idle' };
       setDisplayData(next);
       setDisplayConnection('Connected');
-      if (next.mode === 'announcement' && next.orderNumber && next.orderNumber !== lastAnnouncedOrder) {
-        setLastAnnouncedOrder(next.orderNumber);
+      if (next.mode === 'announcement' && next.orderNumber && next.orderNumber !== lastAnnouncedOrderRef.current) {
+        lastAnnouncedOrderRef.current = next.orderNumber;
         const names = (next.items || []).map((item:any) => String(item.qty) + ' ' + item.name).join(', ');
         if ('speechSynthesis' in window && names) {
           window.speechSynthesis.cancel();
@@ -125,15 +126,16 @@ export default function App() {
       }
     }).subscribe(status => { setDisplayConnection(status === 'SUBSCRIBED' ? 'Connected' : status); });
     return () => { client.removeChannel(channel); };
-  }, [displayMode, displayAuthenticated, displayKey, lastAnnouncedOrder]);
+  }, [displayMode, displayAuthenticated, displayKey]);
 
   useEffect(() => {
     if (displayMode || !supabase || !authorized || !displayKey) return;
     const client = supabase;
     const channel = client.channel('bunpop-customer-display-' + displayKey, { config: { broadcast: { self: false } } });
-    const payload = cart.length > 0 && paymentMethod === 'upi'
+    const livePayload = cart.length > 0 && paymentMethod === 'upi'
       ? { mode: 'payment', amount: subtotal, upiUri: `upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=${subtotal.toFixed(2)}&cu=INR&tn=BunPop%20Order` }
       : { mode: 'idle' };
+    const payload = cashierDisplayOverride || livePayload;
     let broadcastTimer: number | undefined;
     channel.subscribe(async (status) => {
       if (status === 'SUBSCRIBED') {
@@ -149,11 +151,11 @@ export default function App() {
       if (broadcastTimer !== undefined) window.clearInterval(broadcastTimer);
       client.removeChannel(channel);
     };
-  }, [displayMode, authorized, displayKey, cart, paymentMethod, subtotal]);
+  }, [displayMode, authorized, displayKey, cart, paymentMethod, subtotal, cashierDisplayOverride]);
 
   useEffect(() => {
     if (!displayMode || !displayAuthenticated || displayData.mode === 'payment' || displayData.mode === 'thankyou') return;
-    const timer = window.setInterval(() => setCreativeIndex(i => (i + 1) % 5), 5000);
+    const timer = window.setInterval(() => setCreativeIndex(i => (i + 1) % creatives.length), 5000);
     return () => window.clearInterval(timer);
   }, [displayMode, displayAuthenticated, displayData.mode]);
 
@@ -246,20 +248,9 @@ export default function App() {
       }
       setCart([]); setCustomer('');
       setMsg('Order confirmed and saved successfully.');
-      if (displayKey) {
-        const client = supabase;
-        const channel = client.channel('bunpop-customer-display-' + displayKey, { config: { broadcast: { self: false } } });
-        const announcement:any = { mode: 'announcement', orderNumber: savedBill.orderNumber, items: savedBill.items.map((item:any) => ({ name: item.name, qty: item.qty })), amount: savedBill.total, nextMode: savedBill.paymentMethod === 'upi' && savedBill.paymentStatus !== 'paid' ? 'payment' : 'idle', upiUri: 'upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=' + Number(savedBill.total).toFixed(2) + '&cu=INR&tn=' + encodeURIComponent(savedBill.orderNumber) };
-        channel.subscribe(async status => {
-          if (status === 'SUBSCRIBED') {
-            await channel.send({ type: 'broadcast', event: 'display_update', payload: announcement });
-            window.setTimeout(async () => {
-              await channel.send({ type: 'broadcast', event: 'display_update', payload: announcement.nextMode === 'payment' ? { mode: 'payment', amount: announcement.amount, upiUri: announcement.upiUri } : { mode: 'idle' } });
-              await client.removeChannel(channel);
-            }, 4500);
-          }
-        });
-      }
+      const announcement:any = { mode: 'announcement', orderNumber: savedBill.orderNumber, items: savedBill.items.map((item:any) => ({ name: item.name, qty: item.qty })), amount: savedBill.total, nextMode: savedBill.paymentMethod === 'upi' && savedBill.paymentStatus !== 'paid' ? 'payment' : 'idle', upiUri: 'upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=' + Number(savedBill.total).toFixed(2) + '&cu=INR&tn=' + encodeURIComponent(savedBill.orderNumber) };
+      setCashierDisplayOverride(announcement);
+      window.setTimeout(() => setCashierDisplayOverride(announcement.nextMode === 'payment' ? { mode: 'payment', amount: announcement.amount, upiUri: announcement.upiUri } : null), 5500);
       setSavedBill((current:any) => current ? { ...current, confirmed: true } : null);
       if (tab === 'orders') loadOrders();
     } catch (e:any) { setMsg(e.message || 'Order save failed.'); }
@@ -401,27 +392,15 @@ export default function App() {
     else {
       playPaymentChime();
       setMsg(`✓ PAYMENT RECEIVED · ${order.order_number} · ${money(Number(order.net || 0))}. Staff-confirmed payment; please verify in your UPI/bank app first.`);
-      if (displayKey) {
-        const sweetNotes = [
-          'A little sweetness goes a long way. Thank you for choosing BunPop! 💗',
-          'You made our day extra sweet. Come back for another happy bite! 🥰',
-          'Stay sweet, keep smiling and enjoy every moment! 🍫💕',
-          'Made with love, packed with happiness. See you again soon! ✨'
-        ];
-        const client = supabase;
-        const channel = client.channel('bunpop-customer-display-' + displayKey, { config: { broadcast: { self: false } } });
-        channel.subscribe(async status => {
-          if (status === 'SUBSCRIBED') {
-            await channel.send({ type: 'broadcast', event: 'display_update', payload: {
-              mode: 'thankyou',
-              orderNumber: order.order_number,
-              amount: Number(order.net || 0),
-              message: sweetNotes[Math.floor(Math.random() * sweetNotes.length)]
-            }});
-            await client.removeChannel(channel);
-          }
-        });
-      }
+      const sweetNotes = [
+        'A little sweetness goes a long way. Thank you for choosing BunPop! 💗',
+        'You made our day extra sweet. Come back for another happy bite! 🥰',
+        'Stay sweet, keep smiling and enjoy every moment! 🍫💕',
+        'Made with love, packed with happiness. See you again soon! ✨'
+      ];
+      const thankyou = { mode: 'thankyou', orderNumber: order.order_number, amount: Number(order.net || 0), message: sweetNotes[Math.floor(Math.random() * sweetNotes.length)] };
+      setCashierDisplayOverride(thankyou);
+      window.setTimeout(() => setCashierDisplayOverride(null), 7000);
       await loadOrders();
     }
   }
@@ -497,11 +476,11 @@ export default function App() {
       </form>
     </div>;
     const creatives = [
+      { title: 'Our 5 Signature Flavours', subtitle: 'Find your favourite BunPop', image: '/images/bunpop-signature-flavours.webp?v=3' },
       { title: 'Signature Pista Kunafa', subtitle: 'Our crown jewel · rich, creamy, indulgent', position: '0% 0%' },
       { title: '5 Signature Flavours', subtitle: 'A little happiness in every bite', position: '50% 0%' },
       { title: 'Find Your Favourite', subtitle: 'Blueberry · Red Velvet · White Chocolate · Chocolate', position: '75% 0%' },
-      { title: 'Made Fresh with Love', subtitle: 'Bite. Crunch. Cream.', position: '100% 0%' },
-      { title: 'Our 5 Signature Flavours', subtitle: 'Find your favourite BunPop', image: '/images/bunpop-signature-flavours.webp' }
+      { title: 'Made Fresh with Love', subtitle: 'Bite. Crunch. Cream.', position: '100% 0%' }
     ];
     return <div className="customer-display">
       <div className="display-top"><img src="/images/bunpop-mark.svg" alt="BunPop"/><span>BITE. CRUNCH. CREAM.</span></div>
