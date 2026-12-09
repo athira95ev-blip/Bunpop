@@ -132,10 +132,7 @@ export default function App() {
     if (displayMode || !supabase || !authorized || !displayKey) return;
     const client = supabase;
     const channel = client.channel('bunpop-customer-display-' + displayKey, { config: { broadcast: { self: false } } });
-    const livePayload = cart.length > 0 && paymentMethod === 'upi'
-      ? { mode: 'payment', amount: subtotal, upiUri: `upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=${subtotal.toFixed(2)}&cu=INR&tn=BunPop%20Order` }
-      : { mode: 'idle' };
-    const payload = cashierDisplayOverride || livePayload;
+    const payload = cashierDisplayOverride || { mode: 'idle' };
     let broadcastTimer: number | undefined;
     channel.subscribe(async (status) => {
       if (status === 'SUBSCRIBED') {
@@ -203,11 +200,18 @@ export default function App() {
       'Stay sweet, keep smiling, and enjoy every bite! 😋💕',
       'Made with love, packed with happiness. Thank you! 💖🌈'
     ];
-    setSavedBill({
+    const draft:any = {
       orderNumber: 'BP-' + now.getTime(), createdAt: now.toISOString(), businessDate: getBusinessDate(now),
       customerName: customer.trim() || 'Walk-in customer', items: billItems, total: billTotal,
       paymentMethod, paymentStatus, thankYou: sweetMessages[Math.floor(Math.random() * sweetMessages.length)]
-    });
+    };
+    setSavedBill(draft);
+    if (paymentMethod === 'upi') {
+      const uri = 'upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=' + billTotal.toFixed(2) + '&cu=INR&tn=' + encodeURIComponent(draft.orderNumber);
+      setCashierDisplayOverride({ mode: 'payment', amount: billTotal, upiUri: uri, items: billItems.map((item:any) => ({name:item.name,qty:item.qty})) });
+    } else {
+      setCashierDisplayOverride({ mode: 'announcement', orderNumber: draft.orderNumber, items: billItems.map((item:any) => ({name:item.name,qty:item.qty})), nextMode: 'idle' });
+    }
   }
 
   function backToEditOrder() {
@@ -248,9 +252,20 @@ export default function App() {
       }
       setCart([]); setCustomer('');
       setMsg('Order confirmed and saved successfully.');
-      const announcement:any = { mode: 'announcement', orderNumber: savedBill.orderNumber, items: savedBill.items.map((item:any) => ({ name: item.name, qty: item.qty })), amount: savedBill.total, nextMode: savedBill.paymentMethod === 'upi' && savedBill.paymentStatus !== 'paid' ? 'payment' : 'idle', upiUri: 'upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=' + Number(savedBill.total).toFixed(2) + '&cu=INR&tn=' + encodeURIComponent(savedBill.orderNumber) };
-      setCashierDisplayOverride(announcement);
-      window.setTimeout(() => setCashierDisplayOverride(announcement.nextMode === 'payment' ? { mode: 'payment', amount: announcement.amount, upiUri: announcement.upiUri } : null), 5500);
+      const sweetNotes = [
+        'A little sweetness goes a long way. Thank you for choosing BunPop! 💗',
+        'You made our day extra sweet. Come back for another happy bite! 🥰',
+        'Stay sweet, keep smiling and enjoy every moment! 🍫💕',
+        'Made with love, packed with happiness. See you again soon! ✨'
+      ];
+      const orderThanks = {
+        mode: 'thankyou', orderNumber: savedBill.orderNumber, amount: savedBill.total,
+        message: savedBill.paymentStatus === 'paid'
+          ? sweetNotes[Math.floor(Math.random() * sweetNotes.length)]
+          : 'Your order is confirmed. We’ll be happy to serve you once payment is completed! 💗'
+      };
+      setCashierDisplayOverride(orderThanks);
+      window.setTimeout(() => setCashierDisplayOverride(null), 6500);
       setSavedBill((current:any) => current ? { ...current, confirmed: true } : null);
       if (tab === 'orders') loadOrders();
     } catch (e:any) { setMsg(e.message || 'Order save failed.'); }
