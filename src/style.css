@@ -37,3 +37,31 @@ nav button{white-space:nowrap;flex:0 0 auto}
 /* Owner-only staff management and destructive actions */
 .staff-panel{max-width:820px}.staff-add{display:flex;align-items:end;gap:12px;margin-bottom:22px}.staff-add label{flex:1}.staff-add .primary{width:auto;min-width:170px;margin:0}.danger-small{border:1px solid #e8b9b2;background:#fff0ed;color:#a33228;border-radius:7px;padding:6px 9px;font-size:11px;font-weight:800;margin:3px;white-space:nowrap}
 @media(max-width:580px){.staff-add{display:block}.staff-add .primary{width:100%}}
+
+/* Branded customer bill shown immediately after saving an order */
+.bill-overlay{position:fixed;inset:0;z-index:30;background:#401b22d9;backdrop-filter:blur(5px);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow:auto;padding:22px 12px}
+.customer-bill{width:min(100%,430px);background:#fffaf5;border:2px solid #f0d8c8;border-radius:22px;overflow:hidden;box-shadow:0 20px 65px #240b1666;color:#401b22}
+.bill-top-ribbon{background:#711323;color:#fff;text-align:center;padding:9px;font-size:10px;font-weight:900;letter-spacing:1.5px}
+.bill-brand{display:flex;flex-direction:column;align-items:center;padding:18px 18px 8px;background:radial-gradient(ellipse at top,#fff0e5,#fffaf5 70%)}
+.bill-brand img{width:210px;height:78px;object-fit:contain}.bill-brand span{font-size:10px;font-weight:900;letter-spacing:2px;color:#9b5d59}
+.bill-welcome{text-align:center;padding:8px 18px 14px}.bill-welcome>span,.bill-sweet-note>span{font-size:9px;letter-spacing:1.5px;font-weight:900;color:#b16a67}.bill-welcome h2{font:800 21px 'Playfair Display';color:#711323;margin:7px 0}
+.bill-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 17px;background:#fff1e8;border-top:1px dashed #e5c5b8;border-bottom:1px dashed #e5c5b8}.bill-meta span{display:flex;flex-direction:column;gap:4px}.bill-meta small{font-size:8px;letter-spacing:1px;color:#9a716b;font-weight:900}.bill-meta b{font-size:11px}
+.bill-customer{font-size:12px;padding:0 18px;margin:13px 0}
+.bill-items{padding:0 18px}.bill-items-head,.bill-item{display:flex;justify-content:space-between;align-items:center;gap:12px}.bill-items-head{font-size:9px;letter-spacing:1px;font-weight:900;color:#9a716b;padding:9px 0;border-bottom:1px solid #ead8cf}.bill-item{padding:10px 0;border-bottom:1px dashed #ead8cf;font-size:12px}.bill-item span{display:flex;flex-direction:column;gap:3px}.bill-item small{font-size:10px;color:#947b73}.bill-item> b{white-space:nowrap;color:#711323}
+.bill-total{display:flex;justify-content:space-between;align-items:center;margin:12px 18px 0;padding:13px 0;border-top:2px solid #711323;border-bottom:1px dashed #e4c9bc;font-size:12px;font-weight:900}.bill-total b{font-size:23px;color:#711323}
+.bill-payment{display:flex;justify-content:space-between;padding:11px 18px;font-size:10px;color:#8b6b63}.bill-qr{margin:4px 18px 14px;border:1px solid #eddbd0;border-radius:15px;background:#fff;padding:13px;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center}.bill-qr h3{font-size:12px;color:#711323;margin:0 0 4px;letter-spacing:1px}.bill-qr img{width:168px;height:168px;object-fit:contain}.bill-qr>b{font-size:20px;color:#711323}.bill-qr small{font-size:9px;line-height:1.45;color:#80665e}
+.bill-sweet-note{margin:0 18px 13px;padding:13px;border-radius:13px;background:#fff0e8;text-align:center;border:1px dashed #e6bfb0}.bill-sweet-note p{font:700 14px 'Playfair Display';line-height:1.45;color:#81233a;margin:7px 0 0}.bill-footer{text-align:center;padding:13px 10px 16px;background:#711323;color:#fff;font-size:10px;line-height:1.8;font-weight:700}
+.bill-actions{display:flex;gap:10px;width:min(100%,430px);padding:10px 0 20px}.bill-actions button{flex:1;margin:0}
+@media(max-width:480px){.bill-overlay{padding:10px 8px}.customer-bill{border-radius:16px}.bill-brand img{width:185px;height:68px}.bill-welcome h2{font-size:19px}.bill-qr img{width:150px;height:150px}}
+@media print{
+  @page{size:80mm auto;margin:3mm}
+  body:has(.bill-overlay){background:#fff!important}
+  body:has(.bill-overlay) #root>*:not(.app){display:none!important}
+  body:has(.bill-overlay) .app{display:none!important}
+  body:has(.bill-overlay) .bill-overlay{position:static;display:block;overflow:visible;padding:0;background:#fff}
+  body:has(.bill-overlay) .customer-bill{width:74mm;max-width:74mm;margin:0 auto;border:0;border-radius:0;box-shadow:none}
+  body:has(.bill-overlay) .bill-actions{display:none!important}
+  body:has(.bill-overlay) .bill-brand img{width:45mm;height:17mm}
+  body:has(.bill-overlay) .bill-qr img{width:32mm;height:32mm}
+  body:has(.bill-overlay) .bill-top-ribbon,body:has(.bill-overlay) .bill-footer{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
