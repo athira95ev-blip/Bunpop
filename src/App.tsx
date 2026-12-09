@@ -519,7 +519,7 @@ export default function App() {
         <p>{displayData.message || 'A little sweetness goes a long way. See you again soon! 💕'}</p>
         <div className="display-thankyou-footer">BITE. CRUNCH. CREAM. ✨</div>
       </section> : <section className="display-idle">
-        <div className="display-creative-art">{creatives[creativeIndex].image ? <img className="display-signature-image" src={creatives[creativeIndex].image} alt="BunPop five signature flavours and prices"/> : <div className="display-sprite" style={{backgroundImage:`url(${menuSprite})`,backgroundPosition:creatives[creativeIndex].position}}/>}</div>
+        <div className={`display-creative-art ${creatives[creativeIndex].image ? "display-signature-art" : ""}`}>{creatives[creativeIndex].image ? <img className="display-signature-image" src={creatives[creativeIndex].image} alt="BunPop five signature flavours and prices"/> : <div className="display-sprite" style={{backgroundImage:`url(${menuSprite})`,backgroundPosition:creatives[creativeIndex].position}}/>}</div>
         {!creatives[creativeIndex].image && <div className="display-creative-copy"><span>FRESH · CREAMY · INDULGENT</span><h1>{creatives[creativeIndex].title}</h1><p>{creatives[creativeIndex].subtitle}</p></div>}
         <div className="display-dots">{creatives.map((x,i)=><i key={i} className={i===creativeIndex?'active':''}/>)}</div>
         <div className="display-idle-footer">A LITTLE BOX OF HAPPINESS ✨</div>
