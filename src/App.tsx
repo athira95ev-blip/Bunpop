@@ -63,6 +63,14 @@ export default function App() {
   const [dashError, setDashError] = useState('');
   const [dash, setDash] = useState({ sales: 0, orders: 0, pending: 0, expenses: 0, balance: 0, topItems: [] as {name:string; qty:number}[] });
   const businessToday = getBusinessDate();
+  const displayMode = new URLSearchParams(window.location.search).get('display') === '1';
+  const [displayAuthenticated, setDisplayAuthenticated] = useState(false);
+  const [displayLogin, setDisplayLogin] = useState('');
+  const [displayPin, setDisplayPin] = useState('');
+  const [displayError, setDisplayError] = useState('');
+  const [displayData, setDisplayData] = useState<any>({ mode: 'idle' });
+  const [creativeIndex, setCreativeIndex] = useState(0);
+  const [displayLinkCopied, setDisplayLinkCopied] = useState(false);
   const subtotal = cart.reduce((s, x) => s + x.p.price * x.q, 0);
   const totalItems = cart.reduce((s, x) => s + x.q, 0);
   const quantityFor = (id: string) => cart.find(x => x.p.id === id)?.q || 0;
@@ -79,6 +87,7 @@ export default function App() {
   }
 
   useEffect(() => {
+    if (displayMode) { setSessionReady(true); return; }
     if (!supabase) { setSessionReady(true); return; }
     checkAdmin();
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -87,6 +96,33 @@ export default function App() {
     });
     return () => subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!displayMode || !displayAuthenticated || !supabase) return;
+    const channel = supabase.channel('bunpop-customer-display', { config: { broadcast: { self: false } } });
+    channel.on('broadcast', { event: 'display_update' }, ({ payload }) => {
+      setDisplayData(payload || { mode: 'idle' });
+    }).subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [displayMode, displayAuthenticated]);
+
+  useEffect(() => {
+    if (displayMode || !supabase || !authorized) return;
+    const channel = supabase.channel('bunpop-customer-display', { config: { broadcast: { self: false } } });
+    const payload = cart.length > 0 && paymentMethod === 'upi'
+      ? { mode: 'payment', amount: subtotal, upiUri: `upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=${subtotal.toFixed(2)}&cu=INR&tn=BunPop%20Order` }
+      : { mode: 'idle' };
+    channel.subscribe(async (status) => {
+      if (status === 'SUBSCRIBED') await channel.send({ type: 'broadcast', event: 'display_update', payload });
+    });
+    return () => { supabase.removeChannel(channel); };
+  }, [displayMode, authorized, cart, paymentMethod, subtotal]);
+
+  useEffect(() => {
+    if (!displayMode || !displayAuthenticated || displayData.mode === 'payment') return;
+    const timer = window.setInterval(() => setCreativeIndex(i => (i + 1) % 4), 5000);
+    return () => window.clearInterval(timer);
+  }, [displayMode, displayAuthenticated, displayData.mode]);
 
   async function signIn(e: React.FormEvent) {
     e.preventDefault();
@@ -371,6 +407,41 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+  if (displayMode) {
+    if (!displayAuthenticated) return <div className="display-login-page">
+      <form className="display-login-card" onSubmit={e => { e.preventDefault(); if (displayLogin.trim().toUpperCase() === 'DP01' && displayPin === '1234') { setDisplayAuthenticated(true); setDisplayError(''); } else setDisplayError('Incorrect display login.'); }}>
+        <img src="/images/bunpop-mark.svg" alt="BunPop"/>
+        <h1>Customer Display</h1><p>Sign in to start the BunPop counter screen.</p>
+        <label>Display ID<input value={displayLogin} onChange={e=>setDisplayLogin(e.target.value)} placeholder="DP01" autoCapitalize="characters" required/></label>
+        <label>Display password<input type="password" value={displayPin} onChange={e=>setDisplayPin(e.target.value)} placeholder="••••" inputMode="numeric" required/></label>
+        {displayError && <div className="auth-error">{displayError}</div>}
+        <button className="primary" type="submit">Open customer screen</button>
+        <small>Customer-facing screen only · No order or store controls</small>
+      </form>
+    </div>;
+    const creatives = [
+      { title: 'Signature Pista Kunafa', subtitle: 'Our crown jewel · rich, creamy, indulgent', position: '0% 0%' },
+      { title: '5 Signature Flavours', subtitle: 'A little happiness in every bite', position: '50% 0%' },
+      { title: 'Find Your Favourite', subtitle: 'Blueberry · Red Velvet · White Chocolate · Chocolate', position: '75% 0%' },
+      { title: 'Made Fresh with Love', subtitle: 'Bite. Crunch. Cream.', position: '100% 0%' }
+    ];
+    return <div className="customer-display">
+      <div className="display-top"><img src="/images/bunpop-mark.svg" alt="BunPop"/><span>BITE. CRUNCH. CREAM.</span></div>
+      {displayData.mode === 'payment' ? <section className="display-payment">
+        <div className="display-eyebrow">THANK YOU FOR CHOOSING BUNPOP</div><h1>Scan to pay 💗</h1>
+        <div className="display-amount">{money(Number(displayData.amount || 0))}</div>
+        <img className="display-qr" src={`https://api.qrserver.com/v1/create-qr-code/?size=520x520&margin=18&data=${encodeURIComponent(displayData.upiUri || '')}`} alt="UPI payment QR"/>
+        <h2>Scan with any UPI app</h2><p>Pay to BUN POP · 9196bunqr@fbl</p>
+        <small>Please complete payment and show the confirmation to our team. 😊</small>
+      </section> : <section className="display-idle">
+        <div className="display-creative-art"><div className="display-sprite" style={{backgroundImage:`url(${menuSprite})`,backgroundPosition:creatives[creativeIndex].position}}/></div>
+        <div className="display-creative-copy"><span>FRESH · CREAMY · INDULGENT</span><h1>{creatives[creativeIndex].title}</h1><p>{creatives[creativeIndex].subtitle}</p><div className="display-dots">{creatives.map((x,i)=><i key={i} className={i===creativeIndex?'active':''}/>)}</div></div>
+        <div className="display-idle-footer">A LITTLE BOX OF HAPPINESS ✨</div>
+      </section>}
+      <button className="display-exit" onClick={()=>{setDisplayAuthenticated(false);setDisplayPin('');setDisplayLogin('');}}>Lock display</button>
+    </div>;
+  }
+
   if (!sessionReady) return <div className="auth-page"><div className="auth-card"><h1>BunPop</h1><p>Checking secure owner access…</p></div></div>;
 
   if (!supabase || !authorized) return <div className="auth-page">
@@ -390,7 +461,7 @@ export default function App() {
 
   return <div className="app">
     <header><div className="logo"><img src="/images/bunpop-mark.svg" alt="BunPop — Bite. Crunch. Cream."/></div>
-      <div className="header-actions"><span className="status"><Cloud size={15}/> Cloud connected</span><button className="sound-toggle" aria-pressed={paymentSoundEnabled} onClick={() => setPaymentSoundEnabled(v => !v)}>{paymentSoundEnabled ? '♪ Sound on' : '♪ Sound off'}</button><button className="logout" onClick={signOut}><LogOut size={15}/> Sign out</button></div>
+      <div className="header-actions"><button className="sound-toggle" onClick={async()=>{const link=window.location.origin+window.location.pathname+'?display=1';try{await navigator.clipboard.writeText(link);setDisplayLinkCopied(true);window.setTimeout(()=>setDisplayLinkCopied(false),2500);}catch{window.open(link,'_blank');}}}>{displayLinkCopied?'Display link copied':'Customer display ↗'}</button><span className="status"><Cloud size={15}/> Cloud connected</span><button className="sound-toggle" aria-pressed={paymentSoundEnabled} onClick={() => setPaymentSoundEnabled(v => !v)}>{paymentSoundEnabled ? '♪ Sound on' : '♪ Sound off'}</button><button className="logout" onClick={signOut}><LogOut size={15}/> Sign out</button></div>
     </header>
     <nav>{[[ 'order', ShoppingBag, 'New Order'], ['orders', ShoppingBag, 'Orders'], ['dashboard', LayoutDashboard, 'Dashboard'], ['expenses', Wallet, 'Expenses'], ['reports', BarChart3, 'Reports'], ...(userRole === 'owner' ? [['users', LockKeyhole, 'Users']] : [])].map(([id, I, label]: any) =>
       <button className={tab === id ? 'sel' : ''} onClick={() => setTab(id)} key={id}><I size={18}/>{label}</button>)}</nav>
