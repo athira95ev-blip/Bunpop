@@ -137,3 +137,23 @@ nav button{white-space:nowrap;flex:0 0 auto}
 .bill-qr-top small{font-size:9px;color:#80665e}
 @media(max-width:480px){.bill-qr-top{margin:0 10px 7px;padding:6px}.bill-qr-top img{width:118px;height:118px}.bill-qr-top b{font-size:15px}.bill-qr-top small{font-size:8px}}
 @media print{.bill-actions-stack{display:none!important}.bill-qr-top{margin:3px auto;padding:4px}.bill-qr-top img{width:25mm;height:25mm}}
+
+/* BunPop second-device customer display */
+.display-login-page{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(145deg,#451923,#8a263b)}
+.display-login-card{width:min(100%,390px);background:#fffaf4;border-radius:24px;padding:28px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px #19080b66;color:#481b25}
+.display-login-card>img{width:190px;height:76px;object-fit:contain;align-self:center}.display-login-card h1{margin:0;text-align:center;color:#74172d}.display-login-card p,.display-login-card small{text-align:center;color:#886f68}.display-login-card label{display:flex;flex-direction:column;gap:6px;font-weight:700}
+.customer-display{min-height:100vh;background:radial-gradient(ellipse at top,#fff7e8,#f8e9dc 58%,#edd7c7);color:#4a1b26;display:flex;flex-direction:column;align-items:center;padding:clamp(12px,3vw,32px);overflow:hidden}
+.display-top{display:flex;flex-direction:column;align-items:center;gap:4px}.display-top img{width:min(48vw,270px);height:90px;object-fit:contain}.display-top span{font-size:clamp(10px,1.5vw,16px);letter-spacing:4px;font-weight:900;color:#8a5351}
+.display-idle,.display-payment{width:min(100%,900px);flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:clamp(12px,2.5vh,24px);padding:12px}
+.display-creative-art{width:min(72vw,440px);height:min(42vh,320px);border-radius:28px;overflow:hidden;background:#fff;box-shadow:0 14px 35px #6a382022;border:8px solid #fff}
+.display-sprite{width:100%;height:100%;background-size:500% 200%;background-repeat:no-repeat}
+.display-creative-copy>span,.display-eyebrow{font-size:clamp(10px,1.6vw,15px);letter-spacing:3px;font-weight:900;color:#a45b50}
+.display-creative-copy h1,.display-payment h1{font-size:clamp(28px,5vw,54px);line-height:1.05;color:#71172e;margin:8px 0}.display-creative-copy p{font-size:clamp(14px,2vw,21px);color:#795c53;margin:0}
+.display-dots{display:flex;justify-content:center;gap:8px;margin-top:18px}.display-dots i{width:9px;height:9px;border-radius:50%;background:#d8b9a9}.display-dots i.active{width:25px;border-radius:10px;background:#79182f}
+.display-idle-footer{font-weight:900;letter-spacing:3px;color:#985e54;font-size:clamp(10px,1.5vw,15px)}
+.display-payment{gap:clamp(10px,2vh,20px)}.display-payment h1{margin:0}.display-amount{font-size:clamp(38px,7vw,70px);font-weight:900;color:#79182f}
+.display-qr{width:min(48vh,48vw,390px);height:min(48vh,48vw,390px);object-fit:contain;background:#fff;padding:10px;border-radius:20px;box-shadow:0 10px 35px #54252b22}
+.display-payment h2{font-size:clamp(18px,2.6vw,26px);margin:0}.display-payment p{font-size:clamp(14px,2vw,20px);margin:0}.display-payment small{color:#866b62}
+.display-exit{margin:8px auto 0;background:transparent;border:1px solid #d7b9ad;color:#8b6660;padding:8px 14px;border-radius:20px;font-size:11px;opacity:.55}
+@media(orientation:landscape) and (min-width:650px){.display-idle{flex-direction:row;gap:5vw}.display-creative-art{width:48%;height:55vh}.display-creative-copy{flex:1}.display-creative-copy h1{font-size:clamp(34px,4vw,64px)}.display-payment{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto auto;column-gap:5vw}.display-payment .display-eyebrow,.display-payment h1,.display-payment .display-amount,.display-payment h2,.display-payment p,.display-payment small{grid-column:1}.display-qr{grid-column:2;grid-row:1/6;width:min(55vh,38vw);height:min(55vh,38vw)}}
+@media print{.customer-display{display:none}}
