@@ -204,6 +204,26 @@ export default function App() {
     else { setMsg(`Deleted ${order.order_number}.`); await loadOrders(); }
   }
 
+  async function resetAllOrders() {
+    if (!supabase || userRole !== 'owner') return;
+    const confirmed = window.confirm('RESET ALL ORDERS? This permanently deletes every order and its item lines across all dates. Expenses and staff accounts will remain. This cannot be undone.');
+    if (!confirmed) return;
+    const finalConfirmed = window.confirm('Final confirmation: permanently delete ALL BunPop order history?');
+    if (!finalConfirmed) return;
+    setOrdersLoading(true);
+    try {
+      const { data, error } = await supabase.rpc('owner_reset_all_bunpop_orders');
+      if (error) throw error;
+      setOrderRows([]);
+      setMsg(`All orders reset. ${Number(data || 0)} order(s) deleted. Expenses were kept.`);
+    } catch (e: any) {
+      setMsg(e.message || 'Could not reset orders.');
+      await loadOrders();
+    } finally {
+      setOrdersLoading(false);
+    }
+  }
+
   async function deleteExpense(expense: any) {
     if (!supabase || userRole !== 'owner' || !window.confirm(`Delete this expense of ${money(Number(expense.amount))} permanently?`)) return;
     const { error } = await supabase.from('bunpop_expenses').delete().eq('id', expense.id);
@@ -349,7 +369,7 @@ export default function App() {
           <div className="checkout-options"><label>Payment method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as 'cash'|'upi'|'card')}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option></select></label><label>Payment status<select value={paymentStatus} onChange={e => setPaymentStatus(e.target.value as 'paid'|'pending')}><option value="paid">Paid</option><option value="pending">Pending</option></select></label></div><div className="receipt-thanks">Thank you for choosing BunPop!</div>{cart.length > 0 && (paymentMethod === 'upi' || paymentStatus === 'pending') && <div className="payment-qr"><h3>Scan to pay with UPI</h3><img src={qrUrl} alt="Dynamic UPI payment QR code"/><b>{money(subtotal)}</b><small>Pay to BUN POP · 9196bunqr@fbl</small><small>QR amount updates with your cart. Confirm payment manually after checking your UPI app.</small></div>}<p className="reward">Scratch card and reward processing will be enabled after the secure server-side reward rules are connected.</p>
           <button className="primary" disabled={!cart.length || busy} onClick={save}>{busy ? 'Saving…' : 'Save order'}</button><button className="print" onClick={() => window.print()}><Printer size={16}/> Print preview</button>
         </aside></div>}
-      {tab === 'orders' && <><div className="eyebrow">ORDER HISTORY</div><h1>Orders</h1><div className="report-filters"><label>Business date<input type="date" value={orderDate} onChange={e => setOrderDate(e.target.value)}/></label><button className="refresh" onClick={loadOrders} disabled={ordersLoading}>{ordersLoading ? 'Loading…' : 'Refresh'}</button></div><section className="history"><div className="table-wrap"><table><thead><tr><th>Order / Customer</th><th>Amount</th><th>Payment</th><th>Action</th></tr></thead><tbody>{orderRows.map(o=><tr key={o.id}><td><b>{o.order_number}</b><small>{o.customer_name || 'Walk-in'} · {o.created_at ? new Date(o.created_at).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}) : ''}</small></td><td>{money(Number(o.net||0))}</td><td>{String(o.payment_method).toUpperCase()} · {String(o.payment_status).toUpperCase()}</td><td>{userRole === 'owner' && o.payment_status === 'pending' ? <button className="refresh" onClick={() => markPaid(o)}>Confirm payment</button> : '—'} {userRole === 'owner' && <button className="danger-small" onClick={() => deleteOrder(o)}>Delete</button>}</td></tr>)}</tbody></table></div>{!ordersLoading && !orderRows.length && <p className="dash-empty">No orders recorded for this date.</p>}</section></>}
+      {tab === 'orders' && <><div className="eyebrow">ORDER HISTORY</div><h1>Orders</h1><div className="report-filters"><label>Business date<input type="date" value={orderDate} onChange={e => setOrderDate(e.target.value)}/></label><button className="refresh" onClick={loadOrders} disabled={ordersLoading}>{ordersLoading ? 'Loading…' : 'Refresh'}</button>{userRole === 'owner' && <button className="danger-small" onClick={resetAllOrders} disabled={ordersLoading}>Reset all orders</button>}</div><section className="history"><div className="table-wrap"><table><thead><tr><th>Order / Customer</th><th>Amount</th><th>Payment</th><th>Action</th></tr></thead><tbody>{orderRows.map(o=><tr key={o.id}><td><b>{o.order_number}</b><small>{o.customer_name || 'Walk-in'} · {o.created_at ? new Date(o.created_at).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}) : ''}</small></td><td>{money(Number(o.net||0))}</td><td>{String(o.payment_method).toUpperCase()} · {String(o.payment_status).toUpperCase()}</td><td>{userRole === 'owner' && o.payment_status === 'pending' ? <button className="refresh" onClick={() => markPaid(o)}>Confirm payment</button> : '—'} {userRole === 'owner' && <button className="danger-small" onClick={() => deleteOrder(o)}>Delete</button>}</td></tr>)}</tbody></table></div>{!ordersLoading && !orderRows.length && <p className="dash-empty">No orders recorded for this date.</p>}</section></>}
       {tab === 'dashboard' && <><div className="eyebrow">BUSINESS OVERVIEW · {businessToday}</div><h1>Dashboard</h1>
         <div className="dash-head"><span>Today's store performance</span><button className="refresh" onClick={loadDashboard} disabled={dashBusy}>{dashBusy ? 'Loading…' : 'Refresh'}</button></div>
         {dashError && <div className="auth-error">{dashError}</div>}
