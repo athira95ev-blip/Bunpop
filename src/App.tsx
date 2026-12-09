@@ -121,10 +121,21 @@ export default function App() {
     const payload = cart.length > 0 && paymentMethod === 'upi'
       ? { mode: 'payment', amount: subtotal, upiUri: `upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=${subtotal.toFixed(2)}&cu=INR&tn=BunPop%20Order` }
       : { mode: 'idle' };
+    let broadcastTimer: number | undefined;
     channel.subscribe(async (status) => {
-      if (status === 'SUBSCRIBED') await channel.send({ type: 'broadcast', event: 'display_update', payload });
+      if (status === 'SUBSCRIBED') {
+        await channel.send({ type: 'broadcast', event: 'display_update', payload });
+        // Repeat the latest cashier state so a display that connects slightly later
+        // still receives the active QR instead of remaining on the promo screen.
+        broadcastTimer = window.setInterval(() => {
+          channel.send({ type: 'broadcast', event: 'display_update', payload });
+        }, 1500);
+      }
     });
-    return () => { client.removeChannel(channel); };
+    return () => {
+      if (broadcastTimer !== undefined) window.clearInterval(broadcastTimer);
+      client.removeChannel(channel);
+    };
   }, [displayMode, authorized, displayKey, cart, paymentMethod, subtotal]);
 
   useEffect(() => {
