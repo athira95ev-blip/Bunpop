@@ -54,14 +54,14 @@ nav button{white-space:nowrap;flex:0 0 auto}
 .bill-actions{display:flex;gap:10px;width:min(100%,430px);padding:10px 0 20px}.bill-actions button{flex:1;margin:0}
 @media(max-width:480px){.bill-overlay{padding:10px 8px}.customer-bill{border-radius:16px}.bill-brand img{width:185px;height:68px}.bill-welcome h2{font-size:19px}.bill-qr img{width:150px;height:150px}}
 @media print{
-  @page{size:80mm auto;margin:3mm}
+  @page{size:58mm auto;margin:2mm}
   body:has(.bill-overlay){background:#fff!important}
   body:has(.bill-overlay) #root>*:not(.app){display:none!important}
   body:has(.bill-overlay) .app{display:none!important}
   body:has(.bill-overlay) .bill-overlay{position:static;display:block;overflow:visible;padding:0;background:#fff}
-  body:has(.bill-overlay) .customer-bill{width:74mm;max-width:74mm;margin:0 auto;border:0;border-radius:0;box-shadow:none}
+  body:has(.bill-overlay) .customer-bill{width:54mm;max-width:54mm;margin:0 auto;border:0;border-radius:0;box-shadow:none}
   body:has(.bill-overlay) .bill-actions{display:none!important}
-  body:has(.bill-overlay) .bill-brand img{width:45mm;height:17mm}
-  body:has(.bill-overlay) .bill-qr img{width:32mm;height:32mm}
+  body:has(.bill-overlay) .bill-brand img{width:38mm;height:14mm}
+  body:has(.bill-overlay) .bill-qr img{width:27mm;height:27mm}
   body:has(.bill-overlay) .bill-top-ribbon,body:has(.bill-overlay) .bill-footer{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
