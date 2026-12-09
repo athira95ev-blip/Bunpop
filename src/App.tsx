@@ -128,10 +128,16 @@ export default function App() {
   }, [displayMode, authorized, displayKey, cart, paymentMethod, subtotal]);
 
   useEffect(() => {
-    if (!displayMode || !displayAuthenticated || displayData.mode === 'payment') return;
+    if (!displayMode || !displayAuthenticated || displayData.mode === 'payment' || displayData.mode === 'thankyou') return;
     const timer = window.setInterval(() => setCreativeIndex(i => (i + 1) % 4), 5000);
     return () => window.clearInterval(timer);
   }, [displayMode, displayAuthenticated, displayData.mode]);
+
+  useEffect(() => {
+    if (!displayMode || displayData.mode !== 'thankyou') return;
+    const timer = window.setTimeout(() => setDisplayData({ mode: 'idle' }), 6500);
+    return () => window.clearTimeout(timer);
+  }, [displayMode, displayData.mode]);
 
   async function signIn(e: React.FormEvent) {
     e.preventDefault();
@@ -354,6 +360,27 @@ export default function App() {
     else {
       playPaymentChime();
       setMsg(`✓ PAYMENT RECEIVED · ${order.order_number} · ${money(Number(order.net || 0))}. Staff-confirmed payment; please verify in your UPI/bank app first.`);
+      if (displayKey) {
+        const sweetNotes = [
+          'A little sweetness goes a long way. Thank you for choosing BunPop! 💗',
+          'You made our day extra sweet. Come back for another happy bite! 🥰',
+          'Stay sweet, keep smiling and enjoy every moment! 🍫💕',
+          'Made with love, packed with happiness. See you again soon! ✨'
+        ];
+        const client = supabase;
+        const channel = client.channel('bunpop-customer-display-' + displayKey, { config: { broadcast: { self: false } } });
+        channel.subscribe(async status => {
+          if (status === 'SUBSCRIBED') {
+            await channel.send({ type: 'broadcast', event: 'display_update', payload: {
+              mode: 'thankyou',
+              orderNumber: order.order_number,
+              amount: Number(order.net || 0),
+              message: sweetNotes[Math.floor(Math.random() * sweetNotes.length)]
+            }});
+            await client.removeChannel(channel);
+          }
+        });
+      }
       await loadOrders();
     }
   }
@@ -442,6 +469,13 @@ export default function App() {
         <img className="display-qr" src={`https://api.qrserver.com/v1/create-qr-code/?size=520x520&margin=18&data=${encodeURIComponent(displayData.upiUri || '')}`} alt="UPI payment QR"/>
         <h2>Scan with any UPI app</h2><p>Pay to BUN POP · 9196bunqr@fbl</p>
         <small>Please complete payment and show the confirmation to our team. 😊</small>
+      </section> : displayData.mode === 'thankyou' ? <section className="display-thankyou">
+        <div className="display-thankyou-heart">💗</div>
+        <div className="display-eyebrow">PAYMENT RECEIVED · {displayData.orderNumber || 'THANK YOU'}</div>
+        <h1>Thank you for choosing BunPop!</h1>
+        <div className="display-thankyou-amount">{money(Number(displayData.amount || 0))}</div>
+        <p>{displayData.message || 'A little sweetness goes a long way. See you again soon! 💕'}</p>
+        <div className="display-thankyou-footer">BITE. CRUNCH. CREAM. ✨</div>
       </section> : <section className="display-idle">
         <div className="display-creative-art"><div className="display-sprite" style={{backgroundImage:`url(${menuSprite})`,backgroundPosition:creatives[creativeIndex].position}}/></div>
         <div className="display-creative-copy"><span>FRESH · CREAMY · INDULGENT</span><h1>{creatives[creativeIndex].title}</h1><p>{creatives[creativeIndex].subtitle}</p><div className="display-dots">{creatives.map((x,i)=><i key={i} className={i===creativeIndex?'active':''}/>)}</div></div>
