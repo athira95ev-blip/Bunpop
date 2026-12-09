@@ -155,7 +155,7 @@ export default function App() {
 
   useEffect(() => {
     if (!displayMode || !displayAuthenticated || displayData.mode === 'payment' || displayData.mode === 'thankyou') return;
-    const timer = window.setInterval(() => setCreativeIndex(i => (i + 1) % creatives.length), 5000);
+    const timer = window.setInterval(() => setCreativeIndex(i => (i + 1) % 5), 5000);
     return () => window.clearInterval(timer);
   }, [displayMode, displayAuthenticated, displayData.mode]);
 
