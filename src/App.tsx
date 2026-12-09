@@ -440,6 +440,7 @@ export default function App() {
           <div className="bill-top-ribbon">A LITTLE BOX OF HAPPINESS ✨</div>
           <div className="bill-brand"><img src="/images/bunpop-mark.svg" alt="BunPop logo and character"/><span>BITE. CRUNCH. CREAM.</span></div>
           <div className="bill-welcome"><span>YOUR SWEET ORDER IS READY!</span><h2>Thank you for popping by 💗</h2></div>
+          {savedBill.paymentMethod === 'upi' && <div className="bill-qr bill-qr-top"><h3>SCAN & PAY WITH UPI</h3><img src={`https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=12&data=${encodeURIComponent(`upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=${Number(savedBill.items.reduce((sum:number,item:any)=>sum+Number(item.lineTotal||0),0)).toFixed(2)}&cu=INR&tn=${encodeURIComponent(savedBill.orderNumber)}`)}`} alt={`UPI QR code for ${money(savedBill.items.reduce((sum:number,item:any)=>sum+Number(item.lineTotal||0),0))}`}/><b>{money(savedBill.items.reduce((sum:number,item:any)=>sum+Number(item.lineTotal||0),0))}</b><small>Pay to BUN POP · 9196bunqr@fbl</small></div>}
           <div className="bill-meta"><span><small>ORDER NUMBER</small><b>{savedBill.orderNumber}</b></span><span><small>DATE & TIME</small><b>{new Date(savedBill.createdAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'})}</b></span></div>
           <p className="bill-customer">For: <b>{savedBill.customerName}</b></p>
           <div className="bill-items"><div className="bill-items-head"><span>YOUR TREATS</span><span>AMOUNT</span></div>
@@ -450,7 +451,7 @@ export default function App() {
               <div className="bill-total"><span>TOTAL TO PAY</span><b>{money(savedBill.total)}</b></div>
               <div className="bill-payment"><span>PAYMENT</span><b>{savedBill.paymentMethod.toUpperCase()} · {savedBill.paymentStatus.toUpperCase()}</b></div>
             </div>
-            {savedBill.paymentMethod === 'upi' && <div className="bill-qr"><h3>SCAN & PAY</h3><img src={`https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=12&data=${encodeURIComponent(`upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=${Number(savedBill.items.reduce((sum:number,item:any)=>sum+Number(item.lineTotal||0),0)).toFixed(2)}&cu=INR&tn=${encodeURIComponent(savedBill.orderNumber)}`)}`} alt={`UPI QR code for ${money(savedBill.items.reduce((sum:number,item:any)=>sum+Number(item.lineTotal||0),0))}`}/><b>{money(savedBill.items.reduce((sum:number,item:any)=>sum+Number(item.lineTotal||0),0))}</b><small>9196bunqr@fbl</small></div>}
+
           </div>
           <div className="bill-sweet-note"><span>💌 A SWEET NOTE FROM BUNPOP</span><p>{savedBill.thankYou}</p></div>
           <div className="bill-footer">Baked with love. Served with a smile. 😊<br/>Come back for another happy bite! 🍩💞</div>
