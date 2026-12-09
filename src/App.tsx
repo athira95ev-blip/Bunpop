@@ -502,7 +502,8 @@ export default function App() {
       {displayData.mode === 'announcement' ? <section className="display-thankyou"><div className="display-eyebrow">NEW BUNPOP ORDER · {displayData.orderNumber}</div><h1>We’re preparing your treats! 💗</h1><div className="display-order-items">{(displayData.items || []).map((item:any,i:number)=><p key={i}><b>{item.qty} ×</b> {item.name}</p>)}</div><p>Thank you for choosing BunPop!</p></section> : displayData.mode === 'payment' ? <section className="display-payment">
         <div className="display-eyebrow">THANK YOU FOR CHOOSING BUNPOP</div><h1>Scan to pay 💗</h1>
         <div className="display-amount">{money(Number(displayData.amount || 0))}</div>
-        <img className="display-qr" src={`https://api.qrserver.com/v1/create-qr-code/?size=520x520&margin=18&data=${encodeURIComponent(displayData.upiUri || '')}`} onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = 'https://quickchart.io/qr?size=520&text=' + encodeURIComponent(displayData.upiUri || ''); }} alt="UPI payment QR"/>
+        {displayData.items?.length > 0 && <div className="display-payment-items"><strong>YOUR ORDER</strong>{displayData.items.map((item:any,i:number)=><div key={i}><span>{item.qty} × {item.name}</span></div>)}</div>}
+        <img className="display-qr" src={`https://quickchart.io/qr?size=520&margin=2&text=${encodeURIComponent(displayData.upiUri || '')}`} onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = `https://api.qrserver.com/v1/create-qr-code/?size=520x520&margin=18&data=${encodeURIComponent(displayData.upiUri || '')}`; }} alt="UPI payment QR"/>
         <h2>Scan with any UPI app</h2><p>Pay to BUN POP · 9196bunqr@fbl</p>
         <small>Please complete payment and show the confirmation to our team. 😊</small>
       </section> : displayData.mode === 'thankyou' ? <section className="display-thankyou">
