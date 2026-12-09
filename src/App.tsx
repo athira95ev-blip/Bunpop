@@ -159,9 +159,9 @@ export default function App() {
   useEffect(() => {
     if (!displayMode || !['thankyou','announcement'].includes(displayData.mode)) return;
     const timer = window.setTimeout(() => {
-      if (displayData.mode === 'announcement' && displayData.nextMode === 'payment') setDisplayData({ mode: 'payment', amount: displayData.amount, upiUri: displayData.upiUri });
+      if (displayData.mode === 'announcement' && displayData.nextMode === 'payment') setDisplayData({ ...displayData, mode: 'payment' });
       else setDisplayData({ mode: 'idle' });
-    }, displayData.mode === 'announcement' ? 4500 : 6500);
+    }, displayData.mode === 'announcement' ? (displayData.nextMode === 'payment' ? 3200 : 4200) : 6500);
     return () => window.clearTimeout(timer);
   }, [displayMode, displayData.mode, displayData.nextMode]);
 
@@ -208,7 +208,7 @@ export default function App() {
     setSavedBill(draft);
     if (paymentMethod === 'upi') {
       const uri = 'upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=' + billTotal.toFixed(2) + '&cu=INR&tn=' + encodeURIComponent(draft.orderNumber);
-      setCashierDisplayOverride({ mode: 'payment', orderNumber: draft.orderNumber, amount: billTotal, upiUri: uri, items: billItems.map((item:any) => ({name:item.name,qty:item.qty})) });
+      setCashierDisplayOverride({ mode: 'announcement', orderNumber: draft.orderNumber, items: billItems.map((item:any) => ({name:item.name,qty:item.qty})), nextMode: 'payment', amount: billTotal, upiUri: uri });
     } else {
       setCashierDisplayOverride({ mode: 'announcement', orderNumber: draft.orderNumber, items: billItems.map((item:any) => ({name:item.name,qty:item.qty})), nextMode: 'idle' });
     }
