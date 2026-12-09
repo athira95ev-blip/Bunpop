@@ -65,3 +65,11 @@ nav button{white-space:nowrap;flex:0 0 auto}
   body:has(.bill-overlay) .bill-qr img{width:27mm;height:27mm}
   body:has(.bill-overlay) .bill-top-ribbon,body:has(.bill-overlay) .bill-footer{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* Keep the complete saved bill and its amount-matched QR visible and printable */
+.bill-overlay{min-height:100dvh;overscroll-behavior:contain}
+.bill-qr{break-inside:avoid;page-break-inside:avoid;overflow:visible;min-height:0}
+.bill-qr img{display:block;width:190px;height:190px;max-width:100%;object-fit:contain;image-rendering:pixelated}
+.bill-qr small{overflow-wrap:anywhere}
+@media(max-width:480px){.bill-overlay{padding-bottom:18px}.bill-qr img{width:174px;height:174px}}
+@media print{.bill-qr img{width:31mm;height:31mm;max-width:none}.bill-qr{break-inside:avoid;page-break-inside:avoid}}
