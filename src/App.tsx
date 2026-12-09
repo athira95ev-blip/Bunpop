@@ -46,6 +46,7 @@ export default function App() {
   const [cart, setCart] = useState<L[]>([]);
   const [customer, setCustomer] = useState('');
   const [msg, setMsg] = useState('');
+  const [savedBill, setSavedBill] = useState<any>(null);
   const [paymentSoundEnabled, setPaymentSoundEnabled] = useState(true);
   const [busy, setBusy] = useState(false);
   const [cat, setCat] = useState('Ingredients');
@@ -133,7 +134,25 @@ export default function App() {
         cart.map(x => ({ order_id: id, item_id: x.p.id, name: x.p.name, unit_price: x.p.price, qty: x.q, kind: x.p.kind }))
       );
       if (itemError) throw itemError;
-      setCart([]); setCustomer(''); setMsg(`Order saved · ${paymentMethod.toUpperCase()} · ${paymentStatus.toUpperCase()}.`); if (tab === 'orders') loadOrders();
+      const sweetMessages = [
+        'A little sweetness goes a long way! Thanks for choosing BunPop! 💗😊',
+        'You made our day extra sweet! See you again soon! 🥰🍞',
+        'Sending you a pocketful of smiles and chocolatey happiness! 🍫✨',
+        'Stay sweet, keep smiling, and enjoy every bite! 😋💕',
+        'Made with love, packed with happiness. Thank you! 💖🌈'
+      ];
+      setSavedBill({
+        orderNumber: 'BP-' + now.getTime(),
+        createdAt: now.toISOString(),
+        businessDate: bd,
+        customerName: customer.trim() || 'Walk-in customer',
+        items: cart.map(x => ({ name: x.p.name, qty: x.q, unitPrice: x.p.price, lineTotal: x.p.price * x.q })),
+        total: subtotal,
+        paymentMethod,
+        paymentStatus,
+        thankYou: sweetMessages[Math.floor(Math.random() * sweetMessages.length)]
+      });
+      setCart([]); setCustomer(''); setMsg('Order saved successfully. Your BunPop bill is ready!'); if (tab === 'orders') loadOrders();
     } catch (e: any) { setMsg(e.message || 'Order save failed.'); }
     finally { setBusy(false); }
   }
@@ -399,6 +418,24 @@ export default function App() {
           <h2>Items sold</h2>{reportItems.length?<div className="table-wrap"><table><thead><tr><th>Item</th><th>Qty</th></tr></thead><tbody>{reportItems.map(([name,qty]:any)=><tr key={name}><td>{name}</td><td>{qty}</td></tr>)}</tbody></table></div>:<p className="dash-empty">No items in this period.</p>}
           <h2>Expense details ({reportData.expenses.length})</h2>{reportData.expenses.length?<div className="table-wrap"><table><thead><tr><th>Date / Category</th><th>Note</th><th>Amount</th></tr></thead><tbody>{reportData.expenses.map(e=><tr key={e.id}><td>{e.business_date}<small>{e.category}</small></td><td>{e.note||'—'}</td><td>{money(Number(e.amount))}</td></tr>)}</tbody></table></div>:<p className="dash-empty">No expenses in this period.</p>}
         </section><div className="report-actions"><button className="refresh" onClick={exportReport}>Export CSV</button><button className="primary" onClick={printA4Report}>Print A4 report</button></div></>}
+      {savedBill && <div className="bill-overlay" role="dialog" aria-modal="true" aria-label="BunPop customer bill">
+        <section className="customer-bill" id="customer-bill">
+          <div className="bill-top-ribbon">A LITTLE BOX OF HAPPINESS ✨</div>
+          <div className="bill-brand"><img src="/images/bunpop-mark.svg" alt="BunPop logo and character"/><span>BITE. CRUNCH. CREAM.</span></div>
+          <div className="bill-welcome"><span>YOUR SWEET ORDER IS READY!</span><h2>Thank you for popping by 💗</h2></div>
+          <div className="bill-meta"><span><small>ORDER NUMBER</small><b>{savedBill.orderNumber}</b></span><span><small>DATE & TIME</small><b>{new Date(savedBill.createdAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'})}</b></span></div>
+          <p className="bill-customer">For: <b>{savedBill.customerName}</b></p>
+          <div className="bill-items"><div className="bill-items-head"><span>YOUR TREATS</span><span>AMOUNT</span></div>
+            {savedBill.items.map((item:any,i:number)=><div className="bill-item" key={i}><span><b>{item.name}</b><small>{item.qty} × {money(item.unitPrice)}</small></span><b>{money(item.lineTotal)}</b></div>)}
+          </div>
+          <div className="bill-total"><span>TOTAL TO PAY</span><b>{money(savedBill.total)}</b></div>
+          <div className="bill-payment"><span>PAYMENT</span><b>{savedBill.paymentMethod.toUpperCase()} · {savedBill.paymentStatus.toUpperCase()}</b></div>
+          <div className="bill-qr"><h3>SCAN & PAY WITH UPI</h3><img src={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${encodeURIComponent(`upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=${Number(savedBill.total).toFixed(2)}&cu=INR&tn=${encodeURIComponent(savedBill.orderNumber)}`)}`} alt="Dynamic UPI QR code for this bill"/><b>{money(savedBill.total)}</b><small>Pay to BUN POP · 9196bunqr@fbl</small><small>QR is prefilled with this bill amount. Please verify payment before marking as paid.</small></div>
+          <div className="bill-sweet-note"><span>💌 A SWEET NOTE FROM BUNPOP</span><p>{savedBill.thankYou}</p></div>
+          <div className="bill-footer">Baked with love. Served with a smile. 😊<br/>Come back for another happy bite! 🍩💞</div>
+        </section>
+        <div className="bill-actions"><button className="print" onClick={()=>window.print()}><Printer size={16}/> Print bill</button><button className="primary" onClick={()=>setSavedBill(null)}>Done · New order</button></div>
+      </div>}
     </main><footer>BUNPOP STORE MANAGER <span>Fresh standalone starter</span></footer>
   </div>;
 }
