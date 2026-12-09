@@ -522,7 +522,7 @@ export default function App() {
         <div className="display-creative-copy"><span>FRESH · CREAMY · INDULGENT</span><h1>{creatives[creativeIndex].title}</h1><p>{creatives[creativeIndex].subtitle}</p><div className="display-dots">{creatives.map((x,i)=><i key={i} className={i===creativeIndex?'active':''}/>)}</div></div>
         <div className="display-idle-footer">A LITTLE BOX OF HAPPINESS ✨</div>
       </section>}
-      <button className="display-exit" onClick={()=>{setDisplayAuthenticated(false);setDisplayPin('');setDisplayLogin('');}}>Lock display</button>
+      <div className="display-connection">Display connection: {displayConnection}</div><button className="display-exit" onClick={()=>{setDisplayAuthenticated(false);setDisplayPin('');setDisplayLogin('');}}>Lock display</button>
     </div>;
   }
 
