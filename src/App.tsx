@@ -115,7 +115,7 @@ export default function App() {
       const next = payload || { mode: 'idle' };
       setDisplayData(next);
       setDisplayConnection('Connected');
-      if (next.mode === 'announcement' && next.orderNumber && next.orderNumber !== lastAnnouncedOrderRef.current) {
+      if (['announcement','payment'].includes(next.mode) && next.orderNumber && next.orderNumber !== lastAnnouncedOrderRef.current) {
         lastAnnouncedOrderRef.current = next.orderNumber;
         const names = (next.items || []).map((item:any) => String(item.qty) + ' ' + item.name).join(', ');
         if ('speechSynthesis' in window && names) {
@@ -208,7 +208,7 @@ export default function App() {
     setSavedBill(draft);
     if (paymentMethod === 'upi') {
       const uri = 'upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=' + billTotal.toFixed(2) + '&cu=INR&tn=' + encodeURIComponent(draft.orderNumber);
-      setCashierDisplayOverride({ mode: 'payment', amount: billTotal, upiUri: uri, items: billItems.map((item:any) => ({name:item.name,qty:item.qty})) });
+      setCashierDisplayOverride({ mode: 'payment', orderNumber: draft.orderNumber, amount: billTotal, upiUri: uri, items: billItems.map((item:any) => ({name:item.name,qty:item.qty})) });
     } else {
       setCashierDisplayOverride({ mode: 'announcement', orderNumber: draft.orderNumber, items: billItems.map((item:any) => ({name:item.name,qty:item.qty})), nextMode: 'idle' });
     }
