@@ -65,8 +65,6 @@ export default function App() {
   const businessToday = getBusinessDate();
   const subtotal = cart.reduce((s, x) => s + x.p.price * x.q, 0);
   const totalItems = cart.reduce((s, x) => s + x.q, 0);
-  const upiUri = `upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=${subtotal.toFixed(2)}&cu=INR&tn=BunPop%20Order`;
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=10&data=${encodeURIComponent(upiUri)}`;
   const quantityFor = (id: string) => cart.find(x => x.p.id === id)?.q || 0;
 
   async function checkAdmin() {
@@ -134,6 +132,8 @@ export default function App() {
         cart.map(x => ({ order_id: id, item_id: x.p.id, name: x.p.name, unit_price: x.p.price, qty: x.q, kind: x.p.kind }))
       );
       if (itemError) throw itemError;
+      const billItems = cart.map(x => ({ name: x.p.name, qty: x.q, unitPrice: x.p.price, lineTotal: x.p.price * x.q }));
+      const billTotal = billItems.reduce((sum, item) => sum + item.lineTotal, 0);
       const sweetMessages = [
         'A little sweetness goes a long way! Thanks for choosing BunPop! 💗😊',
         'You made our day extra sweet! See you again soon! 🥰🍞',
@@ -146,8 +146,8 @@ export default function App() {
         createdAt: now.toISOString(),
         businessDate: bd,
         customerName: customer.trim() || 'Walk-in customer',
-        items: cart.map(x => ({ name: x.p.name, qty: x.q, unitPrice: x.p.price, lineTotal: x.p.price * x.q })),
-        total: subtotal,
+        items: billItems,
+        total: billTotal,
         paymentMethod,
         paymentStatus,
         thankYou: sweetMessages[Math.floor(Math.random() * sweetMessages.length)]
@@ -385,7 +385,7 @@ export default function App() {
         <aside className="receipt"><div className="receipt-head"><img src="/images/bunpop-mark.svg" alt="BunPop"/><small>BITE. CRUNCH. CREAM.</small><b>ORDER RECEIPT</b></div><h2>Current bill</h2><label>Customer name (optional)<input value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Customer name"/></label>
           {cart.length ? cart.map(x => <div className="line" key={x.p.id}><span>{x.p.name}<small>{money(x.p.price)} each</small></span><div><button onClick={() => setCart(c => c.map(y => y.p.id === x.p.id ? {...y, q:y.q-1} : y).filter(y => y.q>0))}><Minus/></button>{x.q}<button onClick={() => add(x.p)}><Plus/></button><button onClick={() => setCart(c => c.filter(y => y.p.id !== x.p.id))}><Trash2/></button></div><b>{money(x.p.price*x.q)}</b></div>) : <p className="empty">Add menu items to begin.</p>}
           <div className="total"><span>Items ({totalItems}) · Subtotal</span><b>{money(subtotal)}</b></div>
-          <div className="checkout-options"><label>Payment method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as 'cash'|'upi'|'card')}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option></select></label><label>Payment status<select value={paymentStatus} onChange={e => setPaymentStatus(e.target.value as 'paid'|'pending')}><option value="paid">Paid</option><option value="pending">Pending</option></select></label></div><div className="receipt-thanks">Thank you for choosing BunPop!</div>{cart.length > 0 && (paymentMethod === 'upi' || paymentStatus === 'pending') && <div className="payment-qr"><h3>Scan to pay with UPI</h3><img src={qrUrl} alt="Dynamic UPI payment QR code"/><b>{money(subtotal)}</b><small>Pay to BUN POP · 9196bunqr@fbl</small><small>QR amount updates with your cart. Confirm payment manually after checking your UPI app.</small></div>}<p className="reward">Scratch card and reward processing will be enabled after the secure server-side reward rules are connected.</p>
+          <div className="checkout-options"><label>Payment method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as 'cash'|'upi'|'card')}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option></select></label><label>Payment status<select value={paymentStatus} onChange={e => setPaymentStatus(e.target.value as 'paid'|'pending')}><option value="paid">Paid</option><option value="pending">Pending</option></select></label></div><div className="receipt-thanks">Thank you for choosing BunPop!</div><p className="reward">Scratch card and reward processing will be enabled after the secure server-side reward rules are connected.</p>
           <button className="primary" disabled={!cart.length || busy} onClick={save}>{busy ? 'Saving…' : 'Save order'}</button><button className="print" onClick={() => window.print()}><Printer size={16}/> Print preview</button>
         </aside></div>}
       {tab === 'orders' && <><div className="eyebrow">ORDER HISTORY</div><h1>Orders</h1><div className="report-filters"><label>Business date<input type="date" value={orderDate} onChange={e => setOrderDate(e.target.value)}/></label><button className="refresh" onClick={loadOrders} disabled={ordersLoading}>{ordersLoading ? 'Loading…' : 'Refresh'}</button>{userRole === 'owner' && <button className="danger-small" onClick={resetAllOrders} disabled={ordersLoading}>Reset all orders</button>}</div><section className="history"><div className="table-wrap"><table><thead><tr><th>Order / Customer</th><th>Amount</th><th>Payment</th><th>Action</th></tr></thead><tbody>{orderRows.map(o=><tr key={o.id}><td><b>{o.order_number}</b><small>{o.customer_name || 'Walk-in'} · {o.created_at ? new Date(o.created_at).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}) : ''}</small></td><td>{money(Number(o.net||0))}</td><td>{String(o.payment_method).toUpperCase()} · {String(o.payment_status).toUpperCase()}</td><td>{userRole === 'owner' && o.payment_status === 'pending' ? <button className="refresh" onClick={() => markPaid(o)}>Confirm payment</button> : '—'} {userRole === 'owner' && <button className="danger-small" onClick={() => deleteOrder(o)}>Delete</button>}</td></tr>)}</tbody></table></div>{!ordersLoading && !orderRows.length && <p className="dash-empty">No orders recorded for this date.</p>}</section></>}
@@ -430,7 +430,7 @@ export default function App() {
           </div>
           <div className="bill-total"><span>TOTAL TO PAY</span><b>{money(savedBill.total)}</b></div>
           <div className="bill-payment"><span>PAYMENT</span><b>{savedBill.paymentMethod.toUpperCase()} · {savedBill.paymentStatus.toUpperCase()}</b></div>
-          <div className="bill-qr"><h3>SCAN & PAY WITH UPI</h3><img src={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${encodeURIComponent(`upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=${Number(savedBill.total).toFixed(2)}&cu=INR&tn=${encodeURIComponent(savedBill.orderNumber)}`)}`} alt="Dynamic UPI QR code for this bill"/><b>{money(savedBill.total)}</b><small>Pay to BUN POP · 9196bunqr@fbl</small><small>QR is prefilled with this bill amount. Please verify payment before marking as paid.</small></div>
+          <div className="bill-qr"><h3>SCAN & PAY WITH UPI</h3><img src={`https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=12&data=${encodeURIComponent(`upi://pay?pa=9196bunqr@fbl&pn=BUN%20POP&am=${Number(savedBill.items.reduce((sum:number,item:any)=>sum+Number(item.lineTotal||0),0)).toFixed(2)}&cu=INR&tn=${encodeURIComponent(savedBill.orderNumber)}`)}`} alt={`UPI QR code for ${money(savedBill.items.reduce((sum:number,item:any)=>sum+Number(item.lineTotal||0),0))}`}/><b>{money(savedBill.items.reduce((sum:number,item:any)=>sum+Number(item.lineTotal||0),0))}</b><small>Pay to BUN POP · 9196bunqr@fbl</small><small>Scan this QR to pay the exact bill total. Verify payment in your UPI app.</small></div>
           <div className="bill-sweet-note"><span>💌 A SWEET NOTE FROM BUNPOP</span><p>{savedBill.thankYou}</p></div>
           <div className="bill-footer">Baked with love. Served with a smile. 😊<br/>Come back for another happy bite! 🍩💞</div>
         </section>
