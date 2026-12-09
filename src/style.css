@@ -125,3 +125,15 @@ nav button{white-space:nowrap;flex:0 0 auto}
  .bill-pay-section .bill-qr{margin:5px auto;padding:5px}
  .bill-pay-section .bill-qr img{width:27mm;height:27mm}
 }
+
+/* Bill preview controls and QR directly under the thank-you heading */
+.bill-actions-stack{flex-wrap:wrap}
+.bill-actions-stack .bill-back{flex:1 1 100%;border:1px solid #e8c9bc;background:#fff8f2;color:#781b2c;border-radius:9px;padding:12px;font-weight:800}
+.bill-actions-stack .primary,.bill-actions-stack .print{min-width:0}
+.bill-qr-top{margin:0 18px 12px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:4px;background:#fff;border:1px solid #eddbd0;border-radius:12px;text-align:center}
+.bill-qr-top img{width:150px;height:150px;object-fit:contain;image-rendering:pixelated}
+.bill-qr-top h3{font-size:10px;letter-spacing:1px;color:#711323;margin:0}
+.bill-qr-top b{font-size:18px;color:#711323}
+.bill-qr-top small{font-size:9px;color:#80665e}
+@media(max-width:480px){.bill-qr-top{margin:0 10px 7px;padding:6px}.bill-qr-top img{width:118px;height:118px}.bill-qr-top b{font-size:15px}.bill-qr-top small{font-size:8px}}
+@media print{.bill-actions-stack{display:none!important}.bill-qr-top{margin:3px auto;padding:4px}.bill-qr-top img{width:25mm;height:25mm}}
