@@ -175,3 +175,5 @@ nav button{white-space:nowrap;flex:0 0 auto}
 /* DP01: individual portrait flavour posters */
 .customer-display .display-idle{flex-direction:column;gap:10px}.customer-display .display-creative-art.display-signature-art{width:min(92vw,520px);height:min(70vh,820px);border:0;border-radius:14px;background:#fff;box-shadow:0 12px 32px #6a382022;overflow:hidden}.customer-display .display-signature-image{width:100%;height:100%;object-fit:contain;display:block}
 @media(orientation:landscape) and (min-width:650px){.customer-display .display-idle{flex-direction:row;gap:3vw}.customer-display .display-creative-art.display-signature-art{width:min(42vw,620px);height:76vh}}
+
+.display-payment-items{margin:10px auto 14px;padding:10px 18px;max-width:460px;border-radius:14px;background:#fff7fb;color:#54243c;text-align:left;font-size:clamp(14px,1.6vw,20px)}.display-payment-items strong{display:block;font-size:.72em;letter-spacing:.16em;margin-bottom:6px;color:#a14d76}.display-payment-items div{padding:2px 0}.display-payment .display-qr{width:min(42vh,360px);height:min(42vh,360px);object-fit:contain;background:#fff;padding:8px;border-radius:12px}
