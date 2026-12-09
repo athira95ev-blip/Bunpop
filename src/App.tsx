@@ -491,11 +491,11 @@ export default function App() {
       </form>
     </div>;
     const creatives = [
-      { title: 'Our 5 Signature Flavours', subtitle: 'Find your favourite BunPop', image: '/images/bunpop-signature-flavours.webp?v=3' },
-      { title: 'Signature Pista Kunafa', subtitle: 'Our crown jewel · rich, creamy, indulgent', position: '0% 0%' },
-      { title: '5 Signature Flavours', subtitle: 'A little happiness in every bite', position: '50% 0%' },
-      { title: 'Find Your Favourite', subtitle: 'Blueberry · Red Velvet · White Chocolate · Chocolate', position: '75% 0%' },
-      { title: 'Made Fresh with Love', subtitle: 'Bite. Crunch. Cream.', position: '100% 0%' }
+      { title: 'Pista Kunafa', image: '/images/bunpop-pista-kunafa.webp?v=1' },
+      { title: 'Blueberry', image: '/images/bunpop-blueberry.webp?v=1' },
+      { title: 'Red Velvet', image: '/images/bunpop-red-velvet.webp?v=1' },
+      { title: 'White Chocolate', image: '/images/bunpop-white-chocolate.webp?v=1' },
+      { title: 'Chocolate', image: '/images/bunpop-chocolate.webp?v=1' }
     ];
     return <div className="customer-display">
       <div className="display-top"><img src="/images/bunpop-mark.svg" alt="BunPop"/><span>BITE. CRUNCH. CREAM.</span></div>
@@ -513,8 +513,7 @@ export default function App() {
         <p>{displayData.message || 'A little sweetness goes a long way. See you again soon! 💕'}</p>
         <div className="display-thankyou-footer">BITE. CRUNCH. CREAM. ✨</div>
       </section> : <section className="display-idle">
-        <div className={`display-creative-art ${creatives[creativeIndex].image ? "display-signature-art" : ""}`}>{creatives[creativeIndex].image ? <img className="display-signature-image" src={creatives[creativeIndex].image} alt="BunPop five signature flavours and prices"/> : <div className="display-sprite" style={{backgroundImage:`url(${menuSprite})`,backgroundPosition:creatives[creativeIndex].position}}/>}</div>
-        {!creatives[creativeIndex].image && <div className="display-creative-copy"><span>FRESH · CREAMY · INDULGENT</span><h1>{creatives[creativeIndex].title}</h1><p>{creatives[creativeIndex].subtitle}</p></div>}
+        <div className="display-creative-art display-signature-art"><img className="display-signature-image" src={creatives[creativeIndex].image} alt={`BunPop ${creatives[creativeIndex].title} promotional poster`}/></div>
         <div className="display-dots">{creatives.map((x,i)=><i key={i} className={i===creativeIndex?'active':''}/>)}</div>
         <div className="display-idle-footer">A LITTLE BOX OF HAPPINESS ✨</div>
       </section>}
