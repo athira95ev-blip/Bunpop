@@ -177,3 +177,21 @@ nav button{white-space:nowrap;flex:0 0 auto}
 @media(orientation:landscape) and (min-width:650px){.customer-display .display-idle{flex-direction:row;gap:3vw}.customer-display .display-creative-art.display-signature-art{width:min(42vw,620px);height:76vh}}
 
 .display-payment-items{margin:10px auto 14px;padding:10px 18px;max-width:460px;border-radius:14px;background:#fff7fb;color:#54243c;text-align:left;font-size:clamp(14px,1.6vw,20px)}.display-payment-items strong{display:block;font-size:.72em;letter-spacing:.16em;margin-bottom:6px;color:#a14d76}.display-payment-items div{padding:2px 0}.display-payment .display-qr{width:min(42vh,360px);height:min(42vh,360px);object-fit:contain;background:#fff;padding:8px;border-radius:12px}
+
+/* Seamless DP01 overlay: carousel remains mounted and advances underneath */
+.customer-display{position:relative}
+.display-stage{position:relative;isolation:isolate;width:min(100%,1200px);flex:1;min-height:0;display:flex;align-items:stretch;justify-content:center}
+.customer-display .display-stage>.display-idle{width:100%;min-height:100%;flex:1;margin:0}
+.display-overlay{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:clamp(10px,2vw,24px);background:rgba(49,18,31,.28);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);animation:dp-overlay-in .18s ease-out both}
+.display-overlay .display-payment,.display-overlay .display-thankyou{width:min(100%,960px);max-height:100%;min-height:0;overflow:auto;flex:none;margin:0;border:1px solid rgba(255,255,255,.8);border-radius:24px;background:rgba(255,250,246,.97);box-shadow:0 18px 60px rgba(35,10,20,.28);padding:clamp(14px,2.5vh,28px)}
+.display-overlay .display-payment{gap:clamp(6px,1.2vh,14px)}
+.display-overlay .display-qr{width:min(34vh,34vw,300px);height:min(34vh,34vw,300px)}
+.display-overlay .display-thankyou{min-height:0}
+.display-overlay .display-thankyou h1{font-size:clamp(27px,4.5vw,54px);margin:10px auto}
+.display-overlay .display-thankyou-heart{font-size:clamp(38px,6vw,68px);margin-bottom:6px}
+.display-overlay .display-thankyou-footer{margin-top:16px}
+.display-overlay .display-order-announcement{gap:8px}
+.display-overlay .display-order-items{margin:8px auto}
+.display-overlay .display-order-items p{font-size:clamp(18px,2.5vw,28px);margin:5px 0}
+@keyframes dp-overlay-in{from{opacity:0}to{opacity:1}}
+@media(max-width:600px){.customer-display{padding:10px}.display-stage{width:100%}.display-overlay{padding:8px}.display-overlay .display-payment,.display-overlay .display-thankyou{border-radius:16px;padding:12px}.display-overlay .display-qr{width:min(28vh,62vw,220px);height:min(28vh,62vw,220px)}.display-overlay .display-payment h1{font-size:clamp(23px,6vw,34px)}.display-overlay .display-amount{font-size:clamp(28px,7vw,42px)}}
