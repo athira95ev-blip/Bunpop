@@ -6,11 +6,11 @@ import { ShoppingBag, LayoutDashboard, Wallet, BarChart3, Plus, Minus, Trash2, P
 type P = { id: string; name: string; price: number; kind: 'bun' | 'pop'; image: string; imagePosition: string };
 type L = { p: P; q: number };
 const buns: P[] = [
-  { id: 'pista-kunafa', name: 'Pista Kunafa', price: 149, kind: 'bun', image: '/images/pista-kunafa.svg', imagePosition: '0% 0%' },
-  { id: 'blueberry', name: 'Blueberry', price: 119, kind: 'bun', image: '/images/blueberry.svg', imagePosition: '0% 0%' },
-  { id: 'red-velvet', name: 'Red Velvet', price: 119, kind: 'bun', image: '/images/red-velvet.svg', imagePosition: '0% 0%' },
-  { id: 'white-chocolate', name: 'White Chocolate', price: 99, kind: 'bun', image: '/images/white-chocolate.svg', imagePosition: '0% 0%' },
-  { id: 'chocolate', name: 'Chocolate', price: 99, kind: 'bun', image: '/images/chocolate.svg', imagePosition: '0% 0%' }
+  { id: 'pista-kunafa', name: 'Pista Kunafa', price: 149, kind: 'bun', image: '/images/bunpop-pista-kunafa.webp?v=2', imagePosition: '0% 0%' },
+  { id: 'blueberry', name: 'Blueberry', price: 119, kind: 'bun', image: '/images/bunpop-blueberry.webp?v=2', imagePosition: '0% 0%' },
+  { id: 'red-velvet', name: 'Red Velvet', price: 119, kind: 'bun', image: '/images/bunpop-red-velvet.webp?v=2', imagePosition: '0% 0%' },
+  { id: 'white-chocolate', name: 'White Chocolate', price: 99, kind: 'bun', image: '/images/bunpop-white-chocolate.webp?v=2', imagePosition: '0% 0%' },
+  { id: 'chocolate', name: 'Chocolate', price: 99, kind: 'bun', image: '/images/bunpop-chocolate.webp?v=2', imagePosition: '0% 0%' }
 ];
 const pops: P[] = [
   { id: 'pop-4-standard', name: '4 Standard Pops', price: 99, kind: 'pop', image: menuSprite, imagePosition: '0% 100%' },
