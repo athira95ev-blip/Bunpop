@@ -151,10 +151,10 @@ export default function App() {
   }, [displayMode, authorized, displayKey, cart, paymentMethod, subtotal, cashierDisplayOverride]);
 
   useEffect(() => {
-    if (!displayMode || !displayAuthenticated || displayData.mode === 'payment' || displayData.mode === 'thankyou') return;
+    if (!displayMode || !displayAuthenticated) return;
     const timer = window.setInterval(() => setCreativeIndex(i => (i + 1) % 5), 5000);
     return () => window.clearInterval(timer);
-  }, [displayMode, displayAuthenticated, displayData.mode]);
+  }, [displayMode, displayAuthenticated]);
 
   useEffect(() => {
     if (!displayMode || !['thankyou','announcement'].includes(displayData.mode)) return;
@@ -499,25 +499,30 @@ export default function App() {
     ];
     return <div className="customer-display">
       <div className="display-top"><img src="/images/bunpop-mark.svg" alt="BunPop"/><span>BITE. CRUNCH. CREAM.</span></div>
-      {displayData.mode === 'announcement' ? <section className="display-thankyou"><div className="display-eyebrow">NEW BUNPOP ORDER · {displayData.orderNumber}</div><h1>We’re preparing your treats! 💗</h1><div className="display-order-items">{(displayData.items || []).map((item:any,i:number)=><p key={i}><b>{item.qty} ×</b> {item.name}</p>)}</div><p>Thank you for choosing BunPop!</p></section> : displayData.mode === 'payment' ? <section className="display-payment">
-        <div className="display-eyebrow">THANK YOU FOR CHOOSING BUNPOP</div><h1>Scan to pay 💗</h1>
-        <div className="display-amount">{money(Number(displayData.amount || 0))}</div>
-        {displayData.items?.length > 0 && <div className="display-payment-items"><strong>YOUR ORDER</strong>{displayData.items.map((item:any,i:number)=><div key={i}><span>{item.qty} × {item.name}</span></div>)}</div>}
-        <img className="display-qr" src={`https://quickchart.io/qr?size=520&margin=2&text=${encodeURIComponent(displayData.upiUri || '')}`} onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = `https://api.qrserver.com/v1/create-qr-code/?size=520x520&margin=18&data=${encodeURIComponent(displayData.upiUri || '')}`; }} alt="UPI payment QR"/>
-        <h2>Scan with any UPI app</h2><p>Pay to BUN POP · 9196bunqr@fbl</p>
-        <small>Please complete payment and show the confirmation to our team. 😊</small>
-      </section> : displayData.mode === 'thankyou' ? <section className="display-thankyou">
-        <div className="display-thankyou-heart">💗</div>
-        <div className="display-eyebrow">PAYMENT RECEIVED · {displayData.orderNumber || 'THANK YOU'}</div>
-        <h1>Thank you for choosing BunPop!</h1>
-        <div className="display-thankyou-amount">{money(Number(displayData.amount || 0))}</div>
-        <p>{displayData.message || 'A little sweetness goes a long way. See you again soon! 💕'}</p>
-        <div className="display-thankyou-footer">BITE. CRUNCH. CREAM. ✨</div>
-      </section> : <section className="display-idle">
-        <div className="display-creative-art display-signature-art"><img className="display-signature-image" src={creatives[creativeIndex].image} alt={`BunPop ${creatives[creativeIndex].title} promotional poster`}/></div>
-        <div className="display-dots">{creatives.map((x,i)=><i key={i} className={i===creativeIndex?'active':''}/>)}</div>
-        <div className="display-idle-footer">A LITTLE BOX OF HAPPINESS ✨</div>
-      </section>}
+      <div className="display-stage">
+        <section className="display-idle">
+          <div className="display-creative-art display-signature-art"><img className="display-signature-image" src={creatives[creativeIndex].image} alt={`BunPop ${creatives[creativeIndex].title} promotional poster`}/></div>
+          <div className="display-dots">{creatives.map((x,i)=><i key={i} className={i===creativeIndex?'active':''}/>)}</div>
+          <div className="display-idle-footer">A LITTLE BOX OF HAPPINESS ✨</div>
+        </section>
+        {displayData.mode === 'announcement' && <div className="display-overlay"><section className="display-thankyou display-order-announcement"><div className="display-eyebrow">NEW BUNPOP ORDER · {displayData.orderNumber}</div><h1>We’re preparing your treats! 💗</h1><div className="display-order-items">{(displayData.items || []).map((item:any,i:number)=><p key={i}><b>{item.qty} ×</b> {item.name}</p>)}</div><p>Thank you for choosing BunPop!</p></section></div>}
+        {displayData.mode === 'payment' && <div className="display-overlay"><section className="display-payment">
+          <div className="display-eyebrow">THANK YOU FOR CHOOSING BUNPOP</div><h1>Scan to pay 💗</h1>
+          <div className="display-amount">{money(Number(displayData.amount || 0))}</div>
+          {displayData.items?.length > 0 && <div className="display-payment-items"><strong>YOUR ORDER</strong>{displayData.items.map((item:any,i:number)=><div key={i}><span>{item.qty} × {item.name}</span></div>)}</div>}
+          <img className="display-qr" src={`https://quickchart.io/qr?size=520&margin=2&text=${encodeURIComponent(displayData.upiUri || '')}`} onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = `https://api.qrserver.com/v1/create-qr-code/?size=520x520&margin=18&data=${encodeURIComponent(displayData.upiUri || '')}`; }} alt="UPI payment QR"/>
+          <h2>Scan with any UPI app</h2><p>Pay to BUN POP · 9196bunqr@fbl</p>
+          <small>Please complete payment and show the confirmation to our team. 😊</small>
+        </section></div>}
+        {displayData.mode === 'thankyou' && <div className="display-overlay"><section className="display-thankyou">
+          <div className="display-thankyou-heart">💗</div>
+          <div className="display-eyebrow">PAYMENT RECEIVED · {displayData.orderNumber || 'THANK YOU'}</div>
+          <h1>Thank you for choosing BunPop!</h1>
+          <div className="display-thankyou-amount">{money(Number(displayData.amount || 0))}</div>
+          <p>{displayData.message || 'A little sweetness goes a long way. See you again soon! 💕'}</p>
+          <div className="display-thankyou-footer">BITE. CRUNCH. CREAM. ✨</div>
+        </section></div>}
+      </div>
       <div className="display-connection">Display connection: {displayConnection}</div><button className="display-exit" onClick={()=>{setDisplayAuthenticated(false);setDisplayPin('');setDisplayLogin('');}}>Lock display</button>
     </div>;
   }
