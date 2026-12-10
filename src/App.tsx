@@ -6,11 +6,11 @@ import { ShoppingBag, LayoutDashboard, Wallet, BarChart3, Plus, Minus, Trash2, P
 type P = { id: string; name: string; price: number; kind: 'bun' | 'pop'; image: string; imagePosition: string };
 type L = { p: P; q: number };
 const buns: P[] = [
-  { id: 'pista-kunafa', name: 'Pista Kunafa', price: 149, kind: 'bun', image: menuSprite, imagePosition: '0% 0%' },
-  { id: 'blueberry', name: 'Blueberry', price: 119, kind: 'bun', image: menuSprite, imagePosition: '25% 0%' },
-  { id: 'red-velvet', name: 'Red Velvet', price: 119, kind: 'bun', image: menuSprite, imagePosition: '50% 0%' },
-  { id: 'white-chocolate', name: 'White Chocolate', price: 99, kind: 'bun', image: menuSprite, imagePosition: '75% 0%' },
-  { id: 'chocolate', name: 'Chocolate', price: 99, kind: 'bun', image: menuSprite, imagePosition: '100% 0%' }
+  { id: 'pista-kunafa', name: 'Pista Kunafa', price: 149, kind: 'bun', image: '/images/pista-kunafa.svg', imagePosition: '0% 0%' },
+  { id: 'blueberry', name: 'Blueberry', price: 119, kind: 'bun', image: '/images/blueberry.svg', imagePosition: '0% 0%' },
+  { id: 'red-velvet', name: 'Red Velvet', price: 119, kind: 'bun', image: '/images/red-velvet.svg', imagePosition: '0% 0%' },
+  { id: 'white-chocolate', name: 'White Chocolate', price: 99, kind: 'bun', image: '/images/white-chocolate.svg', imagePosition: '0% 0%' },
+  { id: 'chocolate', name: 'Chocolate', price: 99, kind: 'bun', image: '/images/chocolate.svg', imagePosition: '0% 0%' }
 ];
 const pops: P[] = [
   { id: 'pop-4-standard', name: '4 Standard Pops', price: 99, kind: 'pop', image: menuSprite, imagePosition: '0% 100%' },
@@ -547,7 +547,7 @@ export default function App() {
       <button className={tab === id ? 'sel' : ''} onClick={() => setTab(id)} key={id}><I size={18}/>{label}</button>)}</nav>
     <main>{msg && <div className="msg">{msg}<button onClick={() => setMsg('')}>×</button></div>}
       {tab === 'order' && <div className="layout"><section><div className="eyebrow">STORE COUNTER</div><h1>New order</h1><h2>Cream Buns</h2>
-        <div className="products">{buns.map(p => <article key={p.id} className={quantityFor(p.id) ? 'in-cart' : ''}><div className="product-art"><div className="product-image-sprite" role="img" aria-label={p.name} style={{ backgroundImage: `url(${p.image})`, backgroundPosition: p.imagePosition }} />{quantityFor(p.id) > 0 && <span className="item-count">{quantityFor(p.id)}</span>}</div><b>{p.name}</b><strong>{money(p.price)}</strong><button onClick={() => add(p)}><Plus size={16}/> {quantityFor(p.id) ? `Add · ${quantityFor(p.id)}` : 'Add'}</button></article>)}</div>
+        <div className="products">{buns.map(p => <article key={p.id} className={quantityFor(p.id) ? 'in-cart' : ''}><div className="product-art"><img className="product-image-clear" src={p.image} alt={`${p.name} cream bun`} loading="eager" />{quantityFor(p.id) > 0 && <span className="item-count">{quantityFor(p.id)}</span>}</div><b>{p.name}</b><strong>{money(p.price)}</strong><button onClick={() => add(p)}><Plus size={16}/> {quantityFor(p.id) ? `Add · ${quantityFor(p.id)}` : 'Add'}</button></article>)}</div>
         <h2>Cream Pops · Combos</h2><div className="combos">{pops.map(p => <article key={p.id} className={quantityFor(p.id) ? 'in-cart' : ''}><div className="combo-art" role="img" aria-label={p.name} style={{ backgroundImage: `url(${p.image})`, backgroundPosition: p.imagePosition }}>{quantityFor(p.id) > 0 && <span className="item-count">{quantityFor(p.id)}</span>}</div><b>{p.name}</b><strong>{money(p.price)}</strong><button onClick={() => add(p)}><Plus size={15}/> {quantityFor(p.id) ? `Add · ${quantityFor(p.id)}` : 'Add'}</button></article>)}</div>
         </section>
         <aside className="receipt"><div className="receipt-head"><img src="/images/bunpop-mark.svg" alt="BunPop"/><small>BITE. CRUNCH. CREAM.</small><b>ORDER RECEIPT</b></div><h2>Current bill</h2><label>Customer name (optional)<input value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Customer name"/></label>
