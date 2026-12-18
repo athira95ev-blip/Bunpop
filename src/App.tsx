@@ -83,6 +83,7 @@ export default function App() {
   const [displayPin, setDisplayPin] = useState('');
   const [displayError, setDisplayError] = useState('');
   const [displayData, setDisplayData] = useState<any>({ mode: 'idle' });
+  const [readyNotice, setReadyNotice] = useState<any>(null);
   const [displayConnection, setDisplayConnection] = useState('Connecting…');
   const lastAnnouncedOrderRef = useRef('');
   const [cashierDisplayOverride, setCashierDisplayOverride] = useState<any>(null);
@@ -147,7 +148,7 @@ export default function App() {
           utterance.lang = 'en-IN'; utterance.rate = 0.92; window.speechSynthesis.speak(utterance);
         }
       }
-    }).on('broadcast', { event: 'kitchen_ready' }, ({payload}) => { setReadyNotice(payload); setDisplayData({mode:'kitchen_ready',...(payload||{})}); }).subscribe(status => { setDisplayConnection(status === 'SUBSCRIBED' ? 'Connected' : status); });
+    }).on('broadcast', { event: 'kitchen_ready' }, ({payload}) => { setReadyNotice({...payload,receivedAt:Date.now()}); setDisplayData({mode:'kitchen_ready',...(payload||{})}); }).subscribe(status => { setDisplayConnection(status === 'SUBSCRIBED' ? 'Connected' : status); });
     return () => { client.removeChannel(channel); };
   }, [displayMode, displayAuthenticated, displayKey]);
 
@@ -180,11 +181,11 @@ export default function App() {
   }, [displayMode, displayAuthenticated]);
 
   useEffect(() => {
-    if (!displayMode || !['thankyou','announcement'].includes(displayData.mode)) return;
+    if (!displayMode || !['thankyou','announcement','kitchen_ready'].includes(displayData.mode)) return;
     const timer = window.setTimeout(() => {
       if (displayData.mode === 'announcement' && displayData.nextMode === 'payment') setDisplayData({ ...displayData, mode: 'payment' });
       else setDisplayData({ mode: 'idle' });
-    }, displayData.mode === 'announcement' ? (displayData.nextMode === 'payment' ? 3200 : 4200) : 6500);
+    }, displayData.mode === 'announcement' ? (displayData.nextMode === 'payment' ? 3200 : 4200) : displayData.mode === 'kitchen_ready' ? 9000 : 6500);
     return () => window.clearTimeout(timer);
   }, [displayMode, displayData.mode, displayData.nextMode]);
 
@@ -349,7 +350,7 @@ export default function App() {
     finally { setDashBusy(false); }
   }
 
-  useEffect(() => { if (tab === 'dashboard' && authorized) loadDashboard(); if (tab === 'orders' && authorized) loadOrders(); if(tab==='expenses' && authorized) loadExpenses(); if(tab==='reports' && authorized) loadReport(); if(tab==='users' && userRole==='owner') loadStaff(); }, [tab, authorized, orderDate, userRole]);
+  useEffect(() => { if (tab === 'kitchen' && authorized) loadKitchenQueue(); if (tab === 'dashboard' && authorized) loadDashboard(); if (tab === 'orders' && authorized) loadOrders(); if(tab==='expenses' && authorized) loadExpenses(); if(tab==='reports' && authorized) loadReport(); if(tab==='users' && userRole==='owner') loadStaff(); }, [tab, authorized, orderDate, userRole]);
 
   async function loadStaff() {
     if (!supabase || userRole !== 'owner') return;
@@ -579,7 +580,7 @@ export default function App() {
     </main>;
   }
 
-  if (kitchenMode && authorized) return <KitchenScreen rows={kitchenRows} loading={kitchenLoading} onRefresh={loadKitchenQueue} onReady={markKitchenReady} onSignOut={signOut}/>;
+  if (tab === 'kitchen' && authorized) return <KitchenScreen rows={kitchenRows} loading={kitchenLoading} onRefresh={loadKitchenQueue} onReady={markKitchenReady} onSignOut={signOut}/>;
 
   if (displayMode) {
     if (!displayAuthenticated) return <div className="display-login-page">
@@ -606,9 +607,10 @@ export default function App() {
         <section className="display-idle">
           <div className="display-creative-art display-signature-art"><img className="display-signature-image" src={creatives[creativeIndex].image} alt={`BunPop ${creatives[creativeIndex].title} promotional poster`}/></div>
           <div className="display-dots">{creatives.map((x,i)=><i key={i} className={i===creativeIndex?'active':''}/>)}</div>
-          <div className="display-idle-footer">A LITTLE BOX OF HAPPINESS ✨</div>
+          <div className="display-idle-footer"><div className="offline-game"><span>🍞</span><i>✦</i><i>✦</i></div><b>BOUNCE INTO HAPPINESS</b><small>Our BunPop is hopping while your treats are made!</small></div>
         </section>
         {displayData.mode === 'announcement' && <div className="display-overlay"><section className="display-thankyou display-order-announcement"><div className="display-eyebrow">NEW BUNPOP ORDER · {displayData.orderNumber}</div><h1>We’re preparing your treats! 💗</h1><div className="display-order-items">{(displayData.items || []).map((item:any,i:number)=><p key={i}><b>{item.qty} ×</b> {item.name}</p>)}</div><p>Thank you for choosing BunPop!</p></section></div>}
+        {displayData.mode === 'kitchen_ready' && <div className="display-overlay"><section className="display-thankyou ready-customer-notice"><div className="display-eyebrow">ORDER UPDATE · {displayData.orderNumber}</div><div className="ready-check">✓</div><h1>Your BunPop order is ready!</h1><p>Please collect your freshly prepared treats at the counter.</p><div className="ready-bun-game"><span>🍞</span><span>✨</span><span>🍞</span></div></section></div>}
         {displayData.mode === 'payment' && <div className="display-overlay"><section className="display-payment">
           <div className="display-eyebrow">THANK YOU FOR CHOOSING BUNPOP</div><h1>Scan to pay 💗</h1>
           <div className="display-amount">{money(Number(displayData.amount || 0))}</div>
@@ -651,7 +653,7 @@ export default function App() {
     <header><div className="logo"><img src="/images/bunpop-mark.svg" alt="BunPop — Bite. Crunch. Cream."/></div>
       <div className="header-actions"><button className="sound-toggle" onClick={async()=>{const link=window.location.origin+window.location.pathname+'?display=1&key='+encodeURIComponent(displayKey);try{await navigator.clipboard.writeText(link);setDisplayLinkCopied(true);window.setTimeout(()=>setDisplayLinkCopied(false),2500);}catch{window.open(link,'_blank');}}}>{displayLinkCopied?'Display link copied':'Customer display ↗'}</button><span className="status"><Cloud size={15}/> Cloud connected</span><button className="sound-toggle" aria-pressed={paymentSoundEnabled} onClick={() => setPaymentSoundEnabled(v => !v)}>{paymentSoundEnabled ? '♪ Sound on' : '♪ Sound off'}</button><button className="logout" onClick={signOut}><LogOut size={15}/> Sign out</button></div>
     </header>
-    <nav>{[[ 'order', ShoppingBag, 'New Order'], ['orders', ShoppingBag, 'Orders'], ['dashboard', LayoutDashboard, 'Dashboard'], ['expenses', Wallet, 'Expenses'], ['reports', BarChart3, 'Reports'], ...(userRole === 'owner' ? [['users', LockKeyhole, 'Users']] : [])].map(([id, I, label]: any) =>
+    <nav>{[[ 'order', ShoppingBag, 'New Order'], ['orders', ShoppingBag, 'Orders'], ['kitchen', ShoppingBag, 'Kitchen'], ['dashboard', LayoutDashboard, 'Dashboard'], ['expenses', Wallet, 'Expenses'], ['reports', BarChart3, 'Reports'], ...(userRole === 'owner' ? [['users', LockKeyhole, 'Users']] : [])].map(([id, I, label]: any) =>
       <button className={tab === id ? 'sel' : ''} onClick={() => setTab(id)} key={id}><I size={18}/>{label}</button>)}</nav>
     <main>{msg && <div className="msg">{msg}<button onClick={() => setMsg('')}>×</button></div>}
       {tab === 'order' && <div className="layout"><section><div className="eyebrow">STORE COUNTER</div><h1>New order</h1><h2>Cream Buns</h2>
