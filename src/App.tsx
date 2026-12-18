@@ -23,6 +23,12 @@ function getBusinessDate(date = new Date()) {
   return new Date(Date.UTC(Number(part('year')), Number(part('month')) - 1, Number(part('day')) - (hour < 2 ? 1 : 0))).toISOString().slice(0, 10);
 }
 
+function KitchenScreen({rows,loading,onRefresh,onReady,onSignOut}:any) {
+ const [now,setNow]=useState(Date.now());useEffect(()=>{const t=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(t);},[]);
+ const elapsed=(d:string)=>Math.max(0,Math.floor((now-new Date(d).getTime())/1000));const remaining=(d:string)=>Math.max(0,180-elapsed(d));const fmt=(n:number)=>`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;
+ return <div className="kitchen-screen"><header><div><b>BUNPOP</b><span>KITCHEN DISPLAY · LIVE QUEUE</span></div><div><button onClick={onRefresh}>{loading?'Refreshing…':'Refresh'}</button><button onClick={onSignOut}>Sign out</button></div></header><main><div className="kitchen-title"><div><small>FIRST IN · FIRST OUT</small><h1>Kitchen orders</h1></div><strong>{rows.length} WAITING</strong></div>{!rows.length?<div className="kitchen-empty"><div>🍞</div><h2>All caught up!</h2><p>New orders appear automatically.</p><div className="bun-hop">🍞</div></div>:<div className="kitchen-grid">{rows.map((o:any)=>{const late=remaining(o.created_at)===0;return <article className={`kitchen-ticket ${late?'urgent':''}`} key={o.source+o.id}><div className="kitchen-ticket-top"><b>#{o.order_number}</b><span>{o.order_type==='takeaway'?'📦 TAKEAWAY':'🍽 DINE-IN'}</span></div><p>{o.customer_name||'Guest'} {o.customer_phone||''}</p><ul>{(o.items||[]).map((i:any,n:number)=><li key={n}><b>{i.qty}×</b> {i.name}</li>)}</ul><div className="kitchen-timer"><span>{late?'URGENT · OVER 3 MIN':'PREPARATION TIMER'}</span><b>{late?'+ '+fmt(elapsed(o.created_at)-180):fmt(remaining(o.created_at))}</b></div><button onClick={()=>onReady(o)}>✓ READY · NOTIFY CUSTOMER</button></article>})}</div>}</main></div>;
+}
+
 export default function App() {
   const [sessionReady, setSessionReady] = useState(false);
   const [authorized, setAuthorized] = useState(false);
@@ -37,6 +43,9 @@ export default function App() {
   const [tab, setTab] = useState('order');
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'upi' | 'card'>('cash');
   const [paymentStatus, setPaymentStatus] = useState<'paid' | 'pending'>('paid');
+  const [counterOrderType, setCounterOrderType] = useState<'dine_in'|'takeaway'>('dine_in');
+  const [kitchenRows, setKitchenRows] = useState<any[]>([]);
+  const [kitchenLoading, setKitchenLoading] = useState(false);
   const [orderRows, setOrderRows] = useState<any[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [orderDate, setOrderDate] = useState(getBusinessDate());
@@ -61,6 +70,7 @@ export default function App() {
   const [dash, setDash] = useState({ sales: 0, orders: 0, pending: 0, expenses: 0, balance: 0, topItems: [] as {name:string; qty:number}[] });
   const businessToday = getBusinessDate();
   const displayMode = new URLSearchParams(window.location.search).get('display') === '1';
+  const kitchenMode = new URLSearchParams(window.location.search).get('kitchen') === '1';
   const [displayKey] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('display') === '1') return params.get('key') || '';
@@ -93,6 +103,8 @@ export default function App() {
   const [menuReviewDone, setMenuReviewDone] = useState(false);
   const [webOrderRows, setWebOrderRows] = useState<any[]>([]);
   const subtotal = cart.reduce((s, x) => s + x.p.price * x.q, 0);
+  const counterParcelCharge = counterOrderType === 'takeaway' ? 7 : 0;
+  const counterTotal = subtotal + counterParcelCharge;
   const totalItems = cart.reduce((s, x) => s + x.q, 0);
   const quantityFor = (id: string) => cart.find(x => x.p.id === id)?.q || 0;
 
@@ -121,7 +133,7 @@ export default function App() {
   useEffect(() => {
     if (!displayMode || !displayAuthenticated || !supabase || !displayKey) return;
     const client = supabase;
-    const channel = client.channel('bunpop-customer-display-' + displayKey, { config: { broadcast: { self: false } } });
+    const channel = client.channel('bunpop-kitchen-customer-display', { config: { broadcast: { self: false } } });
     channel.on('broadcast', { event: 'display_update' }, ({ payload }) => {
       const next = payload || { mode: 'idle' };
       setDisplayData(next);
@@ -135,14 +147,14 @@ export default function App() {
           utterance.lang = 'en-IN'; utterance.rate = 0.92; window.speechSynthesis.speak(utterance);
         }
       }
-    }).subscribe(status => { setDisplayConnection(status === 'SUBSCRIBED' ? 'Connected' : status); });
+    }).on('broadcast', { event: 'kitchen_ready' }, ({payload}) => { setReadyNotice(payload); setDisplayData({mode:'kitchen_ready',...(payload||{})}); }).subscribe(status => { setDisplayConnection(status === 'SUBSCRIBED' ? 'Connected' : status); });
     return () => { client.removeChannel(channel); };
   }, [displayMode, displayAuthenticated, displayKey]);
 
   useEffect(() => {
     if (displayMode || !supabase || !authorized || !displayKey) return;
     const client = supabase;
-    const channel = client.channel('bunpop-customer-display-' + displayKey, { config: { broadcast: { self: false } } });
+    const channel = client.channel('bunpop-kitchen-customer-display', { config: { broadcast: { self: false } } });
     const payload = cashierDisplayOverride || { mode: 'idle' };
     let broadcastTimer: number | undefined;
     channel.subscribe(async (status) => {
@@ -203,7 +215,8 @@ export default function App() {
     if (!cart.length) return;
     const now = new Date();
     const billItems = cart.map(x => ({ id: x.p.id, kind: x.p.kind, name: x.p.name, qty: x.q, unitPrice: x.p.price, lineTotal: x.p.price * x.q }));
-    const billTotal = billItems.reduce((sum, item) => sum + item.lineTotal, 0);
+    const billTotal = billItems.reduce((sum, item) => sum + item.lineTotal, 0) + (counterOrderType === 'takeaway' ? 7 : 0);
+    if (counterOrderType === 'takeaway') billItems.push({id:'takeaway-parcel-charge',kind:'charge',name:'Takeaway parcel charge',qty:1,unitPrice:7,lineTotal:7} as any);
     const sweetMessages = [
       'A little sweetness goes a long way! Thanks for choosing BunPop! 💗😊',
       'You made our day extra sweet! See you again soon! 🥰🍞',
@@ -213,7 +226,7 @@ export default function App() {
     ];
     const draft:any = {
       orderNumber: 'BP-' + now.getTime(), createdAt: now.toISOString(), businessDate: getBusinessDate(now),
-      customerName: customer.trim() || 'Walk-in customer', items: billItems, total: billTotal,
+      customerName: customer.trim() || 'Walk-in customer', items: billItems, total: billTotal, orderType: counterOrderType,
       paymentMethod, paymentStatus, thankYou: sweetMessages[Math.floor(Math.random() * sweetMessages.length)]
     };
     setSavedBill(draft);
@@ -250,18 +263,19 @@ export default function App() {
         business_date: savedBill.businessDate, customer_name: savedBill.customerName === 'Walk-in customer' ? null : savedBill.customerName,
         subtotal: savedBill.total, free_bun_discount: 0, reward_discount: 0, net: savedBill.total,
         payment_method: savedBill.paymentMethod, payment_status: savedBill.paymentStatus,
+        order_type: savedBill.orderType || 'dine_in', kitchen_status: 'new',
         reward: { kind: 'none' }, week_key: savedBill.businessDate, special: false,
         is_test: false, created_by: user.id
       });
       if (error) throw error;
       const { error: itemError } = await supabase.from('bunpop_order_items').insert(
-        savedBill.items.map((item:any) => ({ order_id: id, item_id: item.id, name: item.name, unit_price: item.unitPrice, qty: item.qty, kind: item.kind }))
+        savedBill.items.filter((item:any)=>item.kind!=='charge').map((item:any) => ({ order_id: id, item_id: item.id, name: item.name, unit_price: item.unitPrice, qty: item.qty, kind: item.kind }))
       );
       if (itemError) {
         await supabase.from('bunpop_orders').delete().eq('id', id);
         throw itemError;
       }
-      setCart([]); setCustomer('');
+      setCart([]); setCustomer(''); setCounterOrderType('dine_in');
       setMsg('Order confirmed and saved successfully.');
       const sweetNotes = [
         'A little sweetness goes a long way. Thank you for choosing BunPop! 💗',
@@ -283,6 +297,28 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+
+  async function loadKitchenQueue() {
+    if(!supabase)return;setKitchenLoading(true);
+    const [counter,online]=await Promise.all([
+      supabase.from('bunpop_orders').select('id,order_number,created_at,customer_name,order_type').eq('kitchen_status','new').eq('is_test',false).order('created_at',{ascending:true}),
+      supabase.from('bunpop_web_orders').select('id,order_number,created_at,customer_name,customer_phone,items,order_type').eq('kitchen_status','new').order('created_at',{ascending:true})
+    ]);
+    const ids=(counter.data||[]).map((o:any)=>o.id);const lines=ids.length?await supabase.from('bunpop_order_items').select('order_id,name,qty').in('order_id',ids):{data:[],error:null};
+    const a=(counter.data||[]).map((o:any)=>({...o,source:'counter',items:(lines.data||[]).filter((i:any)=>i.order_id===o.id)}));
+    const b=(online.data||[]).map((o:any)=>({...o,source:'online',items:(o.items||[]).filter((i:any)=>i.kind!=='charge').map((i:any)=>({name:i.name,qty:i.qty}))}));
+    setKitchenRows([...a,...b].sort((x:any,y:any)=>new Date(x.created_at).getTime()-new Date(y.created_at).getTime()));
+    if(counter.error||online.error||lines.error)setMsg('Kitchen queue refresh failed.');setKitchenLoading(false);
+  }
+  async function markKitchenReady(order:any) {
+    if(!supabase)return;const table=order.source==='online'?'bunpop_web_orders':'bunpop_orders';
+    const {error}=await supabase.from(table).update({kitchen_status:'ready',kitchen_ready_at:new Date().toISOString(),...(order.source==='online'?{status:'completed'}:{})}).eq('id',order.id);
+    if(error){setMsg('Could not mark ready: '+error.message);return;}
+    const channel=supabase.channel('bunpop-kitchen-customer-display');await channel.subscribe();
+    await channel.send({type:'broadcast',event:'kitchen_ready',payload:{orderNumber:order.order_number}});await supabase.removeChannel(channel);
+    setKitchenRows(rows=>rows.filter((r:any)=>r.id!==order.id));
+  }
+  useEffect(()=>{if(kitchenMode&&authorized){loadKitchenQueue();const t=window.setInterval(loadKitchenQueue,5000);return()=>window.clearInterval(t);}},[kitchenMode,authorized]);
 
   async function loadDashboard() {
     if (!supabase) return;
@@ -517,7 +553,7 @@ export default function App() {
       const orderNumber = 'BP-' + Date.now().toString().slice(-7);
       const items = menuCart.map(line => ({id:line.p.id,name:line.p.name,kind:line.p.kind,qty:line.q,unit_price:line.p.price,line_total:line.q*line.p.price}));
       if (parcelCharge) items.push({id:'takeaway-parcel-charge',name:'Takeaway parcel charge',kind:'charge',qty:1,unit_price:7,line_total:7} as any);
-      const {error} = await supabase.from('bunpop_web_orders').insert({order_number:orderNumber,customer_name:menuCustomer.trim(),customer_phone:menuPhone.trim()||null,items,total:menuTotal,status:'new'});
+      const {error} = await supabase.from('bunpop_web_orders').insert({order_number:orderNumber,customer_name:menuCustomer.trim(),customer_phone:menuPhone.trim()||null,items,total:menuTotal,status:'new',order_type:menuTakeaway?'takeaway':'dine_in',kitchen_status:'new'});
       if (error) setMenuConfirmation('We could not submit your order. Please ask our BunPop team for help.');
       else { window.location.assign('https://g.page/r/CaeLK5WcdvF0EBE/review'); }
       setMenuBusy(false);
@@ -542,6 +578,8 @@ export default function App() {
       <footer className="public-menu-footer"><img src="/images/bunpop-mark.svg" alt="BunPop"/><p>BITE. CRUNCH. CREAM.</p><small>Made with love in Madhapur, Hyderabad.</small></footer>
     </main>;
   }
+
+  if (kitchenMode && authorized) return <KitchenScreen rows={kitchenRows} loading={kitchenLoading} onRefresh={loadKitchenQueue} onReady={markKitchenReady} onSignOut={signOut}/>;
 
   if (displayMode) {
     if (!displayAuthenticated) return <div className="display-login-page">
@@ -618,12 +656,12 @@ export default function App() {
     <main>{msg && <div className="msg">{msg}<button onClick={() => setMsg('')}>×</button></div>}
       {tab === 'order' && <div className="layout"><section><div className="eyebrow">STORE COUNTER</div><h1>New order</h1><h2>Cream Buns</h2>
         <div className="products">{buns.map(p => <article key={p.id} className={quantityFor(p.id) ? 'in-cart' : ''}><div className="product-art"><img className="product-image-clear" src={p.image} alt={`${p.name} cream bun`} loading="eager" />{quantityFor(p.id) > 0 && <span className="item-count">{quantityFor(p.id)}</span>}</div><b>{p.name}</b><strong>{money(p.price)}</strong><button onClick={() => add(p)}><Plus size={16}/> {quantityFor(p.id) ? `Add · ${quantityFor(p.id)}` : 'Add'}</button></article>)}</div>
-        <h2>Cream Pops · Combos</h2><div className="combos">{pops.map(p => <article key={p.id} className={quantityFor(p.id) ? 'in-cart' : ''}><div className="combo-art" role="img" aria-label={p.name} style={{ backgroundImage: `url(${p.image})`, backgroundPosition: p.imagePosition }}>{quantityFor(p.id) > 0 && <span className="item-count">{quantityFor(p.id)}</span>}</div><b>{p.name}</b><strong>{money(p.price)}</strong><button onClick={() => add(p)}><Plus size={15}/> {quantityFor(p.id) ? `Add · ${quantityFor(p.id)}` : 'Add'}</button></article>)}</div>
+        <h2>Pista Kunafa Pops</h2><div className="combos">{pops.map(p => <article key={p.id} className={quantityFor(p.id) ? 'in-cart' : ''}><div className="combo-art" role="img" aria-label={p.name} style={{ backgroundImage: `url(${p.image})`, backgroundPosition: p.imagePosition }}>{quantityFor(p.id) > 0 && <span className="item-count">{quantityFor(p.id)}</span>}</div><b>{p.name}</b><strong>{money(p.price)}</strong><button onClick={() => add(p)}><Plus size={15}/> {quantityFor(p.id) ? `Add · ${quantityFor(p.id)}` : 'Add'}</button></article>)}</div>
         </section>
         <aside className="receipt"><div className="receipt-head"><img src="/images/bunpop-mark.svg" alt="BunPop"/><small>BITE. CRUNCH. CREAM.</small><b>ORDER RECEIPT</b></div><h2>Current bill</h2><label>Customer name (optional)<input value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Customer name"/></label>
           {cart.length ? cart.map(x => <div className="line" key={x.p.id}><span>{x.p.name}<small>{money(x.p.price)} each</small></span><div><button onClick={() => setCart(c => c.map(y => y.p.id === x.p.id ? {...y, q:y.q-1} : y).filter(y => y.q>0))}><Minus/></button>{x.q}<button onClick={() => add(x.p)}><Plus/></button><button onClick={() => setCart(c => c.filter(y => y.p.id !== x.p.id))}><Trash2/></button></div><b>{money(x.p.price*x.q)}</b></div>) : <p className="empty">Add menu items to begin.</p>}
-          <div className="total"><span>Items ({totalItems}) · Subtotal</span><b>{money(subtotal)}</b></div>
-          <div className="checkout-options"><label>Payment method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as 'cash'|'upi'|'card')}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option></select></label><label>Payment status<select value={paymentStatus} onChange={e => setPaymentStatus(e.target.value as 'paid'|'pending')}><option value="paid">Paid</option><option value="pending">Pending</option></select></label></div><div className="receipt-thanks">Thank you for choosing BunPop!</div><p className="reward">Scratch card and reward processing will be enabled after the secure server-side reward rules are connected.</p>
+          <div className="total"><span>Items ({totalItems}) · Subtotal</span><b>{money(subtotal)}</b></div>{counterParcelCharge>0&&<div className="total"><span>Takeaway parcel charge</span><b>{money(7)}</b></div>}<div className="total"><span>Grand total</span><b>{money(counterTotal)}</b></div>
+          <label className="counter-order-type">Order type<select value={counterOrderType} onChange={e=>setCounterOrderType(e.target.value as 'dine_in'|'takeaway')}><option value="dine_in">Dine-in</option><option value="takeaway">Takeaway / parcel (+ ₹7)</option></select></label><div className="checkout-options"><label>Payment method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as 'cash'|'upi'|'card')}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option></select></label><label>Payment status<select value={paymentStatus} onChange={e => setPaymentStatus(e.target.value as 'paid'|'pending')}><option value="paid">Paid</option><option value="pending">Pending</option></select></label></div><div className="receipt-thanks">Thank you for choosing BunPop!</div><p className="reward">Scratch card and reward processing will be enabled after the secure server-side reward rules are connected.</p>
           <button className="primary" disabled={!cart.length || busy} onClick={save}>{busy ? 'Saving…' : 'Save order'}</button><button className="print" onClick={() => window.print()}><Printer size={16}/> Print preview</button>
         </aside></div>}
       {tab === 'orders' && <><div className="eyebrow">ORDER HISTORY</div><h1>Orders</h1><div className="report-filters"><label>Business date<input type="date" value={orderDate} onChange={e => setOrderDate(e.target.value)}/></label><button className="refresh" onClick={loadOrders} disabled={ordersLoading}>{ordersLoading ? 'Loading…' : 'Refresh'}</button>{userRole === 'owner' && <button className="danger-small" onClick={resetAllOrders} disabled={ordersLoading}>Reset all orders</button>}</div><section className="history"><div className="table-wrap"><table><thead><tr><th>Order / Customer</th><th>Amount</th><th>Payment</th><th>Action</th></tr></thead><tbody>{orderRows.map(o=><tr key={o.id}><td><b>{o.order_number}</b><small>{o.customer_name || 'Walk-in'} · {o.created_at ? new Date(o.created_at).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}) : ''}</small></td><td>{money(Number(o.net||0))}</td><td>{String(o.payment_method).toUpperCase()} · {String(o.payment_status).toUpperCase()}</td><td>{userRole === 'owner' && o.payment_status === 'pending' ? <button className="refresh" onClick={() => markPaid(o)}>Confirm payment</button> : '—'} {userRole === 'owner' && <button className="danger-small" onClick={() => deleteOrder(o)}>Delete</button>}</td></tr>)}</tbody></table></div>{!ordersLoading && !orderRows.length && <p className="dash-empty">No counter orders recorded for this date.</p>}</section><div className="eyebrow" style={{marginTop:28}}>CUSTOMER QR MENU</div><h2>Online orders</h2><section className="history"><div className="table-wrap"><table><thead><tr><th>Order / Customer</th><th>Items</th><th>Total</th><th>Status / Action</th></tr></thead><tbody>{webOrderRows.map(o=><tr key={o.id}><td><b>{o.order_number}</b><small>{o.customer_name || 'Customer'}{o.customer_phone ? ' · '+o.customer_phone : ''} · {new Date(o.created_at).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'})}</small></td><td>{(o.items||[]).map((it:any)=>String(it.qty)+'× '+it.name).join(', ')}</td><td>{money(Number(o.total||0))}</td><td><b>{String(o.status).toUpperCase()}</b><div className="online-order-actions">{o.status==='new' && <button className="refresh" onClick={()=>updateWebOrderStatus(o,'accepted')}>Accept</button>}{o.status==='accepted' && <button className="refresh" onClick={()=>updateWebOrderStatus(o,'completed')}>Complete</button>}{!['completed','cancelled'].includes(o.status) && <button className="danger-small" onClick={()=>updateWebOrderStatus(o,'cancelled')}>Cancel</button>}</div></td></tr>)}</tbody></table></div>{!ordersLoading && !webOrderRows.length && <p className="dash-empty">No online orders yet.</p>}</section></>}
