@@ -81,6 +81,13 @@ export default function App() {
   const [cashierDisplayOverride, setCashierDisplayOverride] = useState<any>(null);
   const [creativeIndex, setCreativeIndex] = useState(0);
   const [displayLinkCopied, setDisplayLinkCopied] = useState(false);
+  const menuMode = new URLSearchParams(window.location.search).get('menu') === '1';
+  const [menuCart, setMenuCart] = useState<L[]>([]);
+  const [menuCustomer, setMenuCustomer] = useState('');
+  const [menuPhone, setMenuPhone] = useState('');
+  const [menuBusy, setMenuBusy] = useState(false);
+  const [menuConfirmation, setMenuConfirmation] = useState('');
+  const [webOrderRows, setWebOrderRows] = useState<any[]>([]);
   const subtotal = cart.reduce((s, x) => s + x.p.price * x.q, 0);
   const totalItems = cart.reduce((s, x) => s + x.q, 0);
   const quantityFor = (id: string) => cart.find(x => x.p.id === id)?.q || 0;
@@ -97,7 +104,7 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (displayMode) { setSessionReady(true); return; }
+    if (displayMode || menuMode) { setSessionReady(true); return; }
     if (!supabase) { setSessionReady(true); return; }
     checkAdmin();
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -476,6 +483,45 @@ export default function App() {
       setAmt(''); setNote(''); setMsg('Expense saved.'); await loadExpenses();
     } catch (e: any) { setMsg(e.message); }
     finally { setBusy(false); }
+  }
+
+  if (menuMode) {
+    const menuTotal = menuCart.reduce((sum, line) => sum + line.p.price * line.q, 0);
+    const addMenuItem = (p:P) => setMenuCart(current => {
+      const found = current.find(line => line.p.id === p.id);
+      return found ? current.map(line => line.p.id === p.id ? {...line,q:line.q+1} : line) : [...current,{p,q:1}];
+    });
+    const changeMenuQty = (id:string, delta:number) => setMenuCart(current => current.map(line => line.p.id === id ? {...line,q:line.q+delta} : line).filter(line => line.q > 0));
+    async function submitMenuOrder(e:React.FormEvent) {
+      e.preventDefault();
+      if (!supabase || !menuCart.length || !menuCustomer.trim()) return;
+      setMenuBusy(true); setMenuConfirmation('');
+      const orderNumber = 'BP-' + Date.now().toString().slice(-7);
+      const items = menuCart.map(line => ({id:line.p.id,name:line.p.name,kind:line.p.kind,qty:line.q,unit_price:line.p.price,line_total:line.q*line.p.price}));
+      const {error} = await supabase.from('bunpop_web_orders').insert({order_number:orderNumber,customer_name:menuCustomer.trim(),customer_phone:menuPhone.trim()||null,items,total:menuTotal,status:'new'});
+      if (error) setMenuConfirmation('We could not submit your order. Please ask our BunPop team for help.');
+      else {setMenuConfirmation('Order received! Your order number is '+orderNumber+'. Please show this to our team.');setMenuCart([]);setMenuCustomer('');setMenuPhone('');}
+      setMenuBusy(false);
+    }
+    const publicMenuUrl = window.location.origin + window.location.pathname + '?menu=1';
+    const mapUrl = 'https://maps.app.goo.gl/QSkPaptMVGZaBw1N6?g_st=ac';
+    return <main className="bunpop-public-menu">
+      <header className="public-menu-header"><img src="/images/bunpop-mark.svg" alt="BunPop"/><span>BITE. CRUNCH. CREAM.</span><b>🟢 PURE VEG</b></header>
+      <section className="public-menu-hero"><div><small>SIGNATURE TREATS</small><h1>A little box of happiness.</h1><p>Freshly prepared. Rich cream fillings. Big happy bites.</p></div><img src="/images/bunpop-pista-kunafa.webp?v=2" alt="BunPop Pista Kunafa cream bun"/></section>
+      <section className="public-menu-section"><div className="public-menu-heading"><span>01</span><div><h2>Cream Buns</h2><p>Our signature cream-filled buns</p></div></div><div className="public-menu-grid">
+        {buns.map(p=><article className="public-menu-product" key={p.id}><img src={p.image} alt={p.name}/><div><h3>{p.name}</h3><b>{money(p.price)}</b><button onClick={()=>addMenuItem(p)}>＋ Add</button></div></article>)}
+      </div></section>
+      <section className="public-menu-section pops-menu-section"><div className="public-menu-heading"><span>02</span><div><h2>Cream Pops · Combos</h2><p>Crunchy pops with rich cream fillings</p></div></div><div className="public-menu-grid pops-menu-grid">
+        {pops.map(p=><article className="public-menu-product" key={p.id}><div className="public-pop-image" style={{backgroundImage:`url(${p.image})`,backgroundPosition:p.imagePosition}}/><div><h3>{p.name}</h3><b>{money(p.price)}</b><button onClick={()=>addMenuItem(p)}>＋ Add</button></div></article>)}
+      </div></section>
+      <section className="public-menu-order"><div className="public-menu-heading"><span>03</span><div><h2>Your order</h2><p>{menuCart.reduce((n,l)=>n+l.q,0)} items in your cart</p></div></div>
+        {menuCart.length ? <><div className="public-cart-lines">{menuCart.map(line=><div key={line.p.id}><span>{line.p.name}<small>{money(line.p.price)} each</small></span><div><button onClick={()=>changeMenuQty(line.p.id,-1)}>−</button><b>{line.q}</b><button onClick={()=>changeMenuQty(line.p.id,1)}>＋</button></div><strong>{money(line.p.price*line.q)}</strong></div>)}</div><div className="public-cart-total"><span>Total</span><b>{money(menuTotal)}</b></div>
+          <form className="public-checkout" onSubmit={submitMenuOrder}><label>Your name<input value={menuCustomer} onChange={e=>setMenuCustomer(e.target.value)} required maxLength={80} placeholder="Enter your name"/></label><label>Phone number (optional)<input value={menuPhone} onChange={e=>setMenuPhone(e.target.value)} maxLength={20} inputMode="tel" placeholder="For order updates"/></label><button className="public-submit" disabled={menuBusy}>{menuBusy?'Sending order…':'Place order'}</button></form></> : <p className="public-empty-cart">Add your favourites above to start an order.</p>}
+        {menuConfirmation && <div className="public-order-confirmation">{menuConfirmation}</div>}
+      </section>
+      <section className="public-menu-location"><div><small>COME SAY HELLO</small><h2>Find BunPop</h2><p>Madhapur, Hyderabad</p><a href={mapUrl} target="_blank" rel="noreferrer">Get directions ↗</a></div><div className="public-qr-card"><img src={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(publicMenuUrl)}`} alt="Scan to open BunPop menu"/><b>SCAN FOR MENU</b><button onClick={()=>window.print()}>Print menu / QR</button></div></section>
+      <footer className="public-menu-footer"><img src="/images/bunpop-mark.svg" alt="BunPop"/><p>BITE. CRUNCH. CREAM.</p><small>Made with love in Madhapur, Hyderabad.</small></footer>
+    </main>;
   }
 
   if (displayMode) {
