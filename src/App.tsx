@@ -26,7 +26,7 @@ function getBusinessDate(date = new Date()) {
 function KitchenScreen({rows,loading,onRefresh,onReady,onSignOut}:any) {
  const [now,setNow]=useState(Date.now());useEffect(()=>{const t=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(t);},[]);
  const elapsed=(d:string)=>Math.max(0,Math.floor((now-new Date(d).getTime())/1000));const remaining=(d:string)=>Math.max(0,180-elapsed(d));const fmt=(n:number)=>`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;
- return <div className="kitchen-screen"><header><div><b>BUNPOP</b><span>KITCHEN DISPLAY · LIVE QUEUE</span></div><div><button onClick={onRefresh}>{loading?'Refreshing…':'Refresh'}</button><button onClick={onSignOut}>Sign out</button></div></header><main><div className="kitchen-title"><div><small>FIRST IN · FIRST OUT</small><h1>Kitchen orders</h1></div><strong>{rows.length} WAITING</strong></div>{!rows.length?<div className="kitchen-empty"><div>🍞</div><h2>All caught up!</h2><p>New orders appear automatically.</p><div className="bun-hop">🍞</div></div>:<div className="kitchen-grid">{rows.map((o:any)=>{const late=remaining(o.created_at)===0;return <article className={`kitchen-ticket ${late?'urgent':''}`} key={o.source+o.id}><div className="kitchen-ticket-top"><b>#{o.order_number}</b><span>{o.order_type==='takeaway'?'📦 TAKEAWAY':'🍽 DINE-IN'}</span></div><p>{o.customer_name||'Guest'} {o.customer_phone||''}</p><ul>{(o.items||[]).map((i:any,n:number)=><li key={n}><b>{i.qty}×</b> {i.name}</li>)}</ul><div className="kitchen-timer"><span>{late?'URGENT · OVER 3 MIN':'PREPARATION TIMER'}</span><b>{late?'+ '+fmt(elapsed(o.created_at)-180):fmt(remaining(o.created_at))}</b></div><button onClick={()=>onReady(o)}>✓ READY · NOTIFY CUSTOMER</button></article>})}</div>}</main></div>;
+ return <div className="kitchen-screen"><header><div><b>BUNPOP</b><span>KITCHEN DISPLAY · LIVE QUEUE</span></div><div><button onClick={onRefresh}>{loading?'Refreshing…':'Refresh'}</button><button onClick={onSignOut}>Sign out</button></div></header><main><div className="kitchen-title"><div><small>FIRST IN · FIRST OUT</small><h1>Kitchen orders</h1></div><strong>{rows.length} WAITING</strong></div>{!rows.length?<div className="kitchen-empty"><div>🍞</div><h2>All caught up!</h2><p>New orders appear automatically.</p><div className="bun-hop">🍞</div></div>:<div className="kitchen-grid">{rows.map((o:any)=>{const orderStart=o.paid_at||o.created_at;const late=remaining(orderStart)===0;return <article className={`kitchen-ticket ${late?'urgent':''}`} key={o.source+o.id}><div className="kitchen-ticket-top"><b>#{o.order_number}</b><span>{o.order_type==='takeaway'?'📦 TAKEAWAY':'🍽 DINE-IN'}</span></div><p>{o.customer_name||'Guest'} {o.customer_phone||''}</p><ul>{(o.items||[]).map((i:any,n:number)=><li key={n}><b>{i.qty}×</b> {i.name}</li>)}</ul><div className="kitchen-timer"><span>{late?'URGENT · OVER 3 MIN':'PREPARATION TIMER'}</span><b>{late?'+ '+fmt(elapsed(orderStart)-180):fmt(remaining(orderStart))}</b></div><button onClick={()=>onReady(o)}>✓ READY · NOTIFY CUSTOMER</button></article>})}</div>}</main></div>;
 }
 
 export default function App() {
@@ -318,7 +318,7 @@ export default function App() {
     if(!supabase)return;setKitchenLoading(true);
     const [counter,online]=await Promise.all([
       supabase.from('bunpop_orders').select('id,order_number,created_at,customer_name,order_type').eq('kitchen_status','new').eq('is_test',false).order('created_at',{ascending:true}),
-      supabase.from('bunpop_web_orders').select('id,order_number,created_at,customer_name,customer_phone,items,order_type').eq('kitchen_status','new').order('created_at',{ascending:true})
+      supabase.from('bunpop_web_orders').select('id,order_number,created_at,paid_at,customer_name,customer_phone,items,order_type,payment_status').eq('kitchen_status','new').eq('payment_status','paid').order('created_at',{ascending:true})
     ]);
     const ids=(counter.data||[]).map((o:any)=>o.id);const lines=ids.length?await supabase.from('bunpop_order_items').select('order_id,name,qty').in('order_id',ids):{data:[],error:null};
     const a=(counter.data||[]).map((o:any)=>({...o,source:'counter',items:(lines.data||[]).filter((i:any)=>i.order_id===o.id)}));
@@ -331,7 +331,7 @@ export default function App() {
     const {error}=await supabase.from(table).update({kitchen_status:'ready',kitchen_ready_at:new Date().toISOString(),...(order.source==='online'?{status:'completed'}:{})}).eq('id',order.id);
     if(error){setMsg('Could not mark ready: '+error.message);return;}
     const channel=supabase.channel('bunpop-kitchen-customer-display');await channel.subscribe();
-    await channel.send({type:'broadcast',event:'kitchen_ready',payload:{orderNumber:order.order_number}});await supabase.removeChannel(channel);
+    await channel.send({type:'broadcast',event:'kitchen_ready',payload:{orderId:order.id,orderNumber:order.order_number}});await supabase.removeChannel(channel);
     setKitchenRows(rows=>rows.filter((r:any)=>r.id!==order.id));
   }
   useEffect(()=>{if(kitchenMode&&authorized){loadKitchenQueue();const t=window.setInterval(loadKitchenQueue,5000);return()=>window.clearInterval(t);}},[kitchenMode,authorized]);
