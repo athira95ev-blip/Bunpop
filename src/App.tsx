@@ -87,6 +87,12 @@ export default function App() {
   const [menuPhone, setMenuPhone] = useState('');
   const [menuBusy, setMenuBusy] = useState(false);
   const [menuConfirmation, setMenuConfirmation] = useState('');
+  const [menuReviewOrder, setMenuReviewOrder] = useState('');
+  const [menuReviewName, setMenuReviewName] = useState('');
+  const [menuRating, setMenuRating] = useState(0);
+  const [menuFeedback, setMenuFeedback] = useState('');
+  const [menuReviewBusy, setMenuReviewBusy] = useState(false);
+  const [menuReviewDone, setMenuReviewDone] = useState(false);
   const [webOrderRows, setWebOrderRows] = useState<any[]>([]);
   const subtotal = cart.reduce((s, x) => s + x.p.price * x.q, 0);
   const totalItems = cart.reduce((s, x) => s + x.q, 0);
@@ -512,9 +518,27 @@ export default function App() {
       const items = menuCart.map(line => ({id:line.p.id,name:line.p.name,kind:line.p.kind,qty:line.q,unit_price:line.p.price,line_total:line.q*line.p.price}));
       const {error} = await supabase.from('bunpop_web_orders').insert({order_number:orderNumber,customer_name:menuCustomer.trim(),customer_phone:menuPhone.trim()||null,items,total:menuTotal,status:'new'});
       if (error) setMenuConfirmation('We could not submit your order. Please ask our BunPop team for help.');
-      else {setMenuConfirmation('Order received! Your order number is '+orderNumber+'. Please show this to our team.');setMenuCart([]);setMenuCustomer('');setMenuPhone('');}
+      else {setMenuReviewOrder(orderNumber);setMenuReviewName(menuCustomer.trim());setMenuRating(0);setMenuFeedback('');setMenuReviewDone(false);setMenuConfirmation('');setMenuCart([]);setMenuCustomer('');setMenuPhone('');}
       setMenuBusy(false);
     }
+    async function submitMenuReview(e:React.FormEvent) {
+      e.preventDefault();
+      if (!supabase || menuRating < 1) return;
+      setMenuReviewBusy(true);
+      const {error}=await supabase.from('bunpop_customer_reviews').insert({order_number:menuReviewOrder,customer_name:menuReviewName||null,rating:menuRating,feedback:menuFeedback.trim()||null});
+      if(error) setMenuConfirmation('We could not save your review just now. Please try again.');
+      else {setMenuReviewDone(true);setMenuConfirmation('');}
+      setMenuReviewBusy(false);
+    }
+    if (menuReviewOrder) return <main className="bunpop-public-menu public-review-page">
+      <header className="public-menu-header"><img src="/images/bunpop-mark.svg" alt="BunPop"/><span>BITE. CRUNCH. CREAM.</span><b>🟢 PURE VEG</b></header>
+      <section className="public-review-card">
+        <div className="public-review-sparkle">✦</div>
+        {menuReviewDone ? <><small>THANK YOU FOR SHARING</small><h1>Your feedback makes us sweeter!</h1><p>Thank you for choosing BunPop. We look forward to serving you again.</p><button className="public-submit" onClick={()=>{setMenuReviewOrder('');setMenuReviewDone(false);}}>Back to BunPop menu</button></> : <><small>ORDER {menuReviewOrder}</small><h1>How was your BunPop experience?</h1><p>We’d love to hear what you think. Your review helps our little brand grow.</p>
+          <form onSubmit={submitMenuReview}><div className="public-review-stars" role="group" aria-label="Rate your experience">{[1,2,3,4,5].map(n=><button type="button" key={n} aria-label={n+' stars'} className={n<=menuRating?'selected':''} onClick={()=>setMenuRating(n)}>★</button>)}</div><strong>{menuRating===5?'Loved it!':menuRating===4?'Really good!':menuRating===3?'It was good':menuRating===2?'Could be better':menuRating===1?'Sorry about that':'Tap a star to rate'}</strong><label>Tell us more (optional)<textarea value={menuFeedback} onChange={e=>setMenuFeedback(e.target.value)} maxLength={1000} rows={4} placeholder="Your favourite flavour, service experience or suggestion…"/></label><button className="public-submit" disabled={menuReviewBusy||menuRating===0}>{menuReviewBusy?'Submitting…':'Submit review'}</button></form>
+          {menuConfirmation && <div className="public-order-confirmation">{menuConfirmation}</div>}</>}
+      </section>
+    </main>;
     const publicMenuUrl = window.location.origin + window.location.pathname + '?menu=1';
     const mapUrl = 'https://maps.app.goo.gl/QSkPaptMVGZaBw1N6?g_st=ac';
     return <main className="bunpop-public-menu">
