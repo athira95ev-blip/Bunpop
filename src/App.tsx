@@ -40,7 +40,7 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
-  const [tab, setTab] = useState('order');
+  const [tab, setTab] = useState(new URLSearchParams(window.location.search).get('kitchen') === '1' ? 'kitchen' : 'order');
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'upi' | 'card'>('cash');
   const [paymentStatus, setPaymentStatus] = useState<'paid' | 'pending'>('paid');
   const [counterOrderType, setCounterOrderType] = useState<'dine_in'|'takeaway'>('dine_in');
@@ -317,7 +317,7 @@ export default function App() {
   async function loadKitchenQueue() {
     if(!supabase)return;setKitchenLoading(true);
     const [counter,online]=await Promise.all([
-      supabase.from('bunpop_orders').select('id,order_number,created_at,customer_name,order_type').eq('kitchen_status','new').eq('is_test',false).order('created_at',{ascending:true}),
+      supabase.from('bunpop_orders').select('id,order_number,created_at,customer_name,order_type').eq('kitchen_status','new').eq('payment_status','paid').eq('is_test',false).order('created_at',{ascending:true}),
       supabase.from('bunpop_web_orders').select('id,order_number,created_at,paid_at,customer_name,customer_phone,items,order_type,payment_status').eq('kitchen_status','new').eq('payment_status','paid').order('created_at',{ascending:true})
     ]);
     const ids=(counter.data||[]).map((o:any)=>o.id);const lines=ids.length?await supabase.from('bunpop_order_items').select('order_id,name,qty').in('order_id',ids):{data:[],error:null};
@@ -579,8 +579,8 @@ export default function App() {
     async function confirmMenuPayment(){
       if(!supabase||!menuOrder||menuPaymentBusy)return;setMenuPaymentBusy(true);
       const paidAt=new Date().toISOString();
-      const {error}=await supabase.from('bunpop_web_orders').update({payment_status:'paid',paid_at:paidAt}).eq('id',menuOrder.id).eq('payment_status','pending');
-      if(error){setMenuConfirmation('We could not confirm your payment status. Please show your UPI success screen to our team.');setMenuPaymentBusy(false);return;}
+      const {data:confirmed,error}=await supabase.rpc('confirm_bunpop_web_order_payment',{p_order_id:menuOrder.id});
+      if(error||!confirmed){setMenuConfirmation('We could not confirm your payment status. Please show your UPI success screen to our team.');setMenuPaymentBusy(false);return;}
       setMenuOrder((o:any)=>({...o,paidAt}));setMenuStage('preparing');setMenuPaymentBusy(false);
     }
     const selectedCount=menuCart.reduce((n,l)=>n+l.q,0);
