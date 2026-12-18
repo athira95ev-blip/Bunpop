@@ -334,7 +334,6 @@ export default function App() {
     await channel.send({type:'broadcast',event:'kitchen_ready',payload:{orderId:order.id,orderNumber:order.order_number}});await supabase.removeChannel(channel);
     setKitchenRows(rows=>rows.filter((r:any)=>r.id!==order.id));
   }
-  useEffect(()=>{if(kitchenMode&&authorized){loadKitchenQueue();const t=window.setInterval(loadKitchenQueue,5000);return()=>window.clearInterval(t);}},[kitchenMode,authorized]);
 
   async function loadDashboard() {
     if (!supabase) return;
@@ -365,7 +364,7 @@ export default function App() {
     finally { setDashBusy(false); }
   }
 
-  useEffect(() => { if (tab === 'kitchen' && authorized) loadKitchenQueue(); if (tab === 'dashboard' && authorized) loadDashboard(); if (tab === 'orders' && authorized) loadOrders(); if(tab==='expenses' && authorized) loadExpenses(); if(tab==='reports' && authorized) loadReport(); if(tab==='users' && userRole==='owner') loadStaff(); }, [tab, authorized, orderDate, userRole]);
+  useEffect(() => { if(tab==='kitchen'&&authorized){loadKitchenQueue();const timer=window.setInterval(loadKitchenQueue,5000);return()=>window.clearInterval(timer);} if (tab === 'dashboard' && authorized) loadDashboard(); if (tab === 'orders' && authorized) loadOrders(); if(tab==='expenses' && authorized) loadExpenses(); if(tab==='reports' && authorized) loadReport(); if(tab==='users' && userRole==='owner') loadStaff(); }, [tab, authorized, orderDate, userRole]);
 
   async function loadStaff() {
     if (!supabase || userRole !== 'owner') return;
