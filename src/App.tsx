@@ -13,10 +13,7 @@ const buns: P[] = [
   { id: 'chocolate', name: 'Chocolate', price: 99, kind: 'bun', image: '/images/bunpop-chocolate.webp?v=2', imagePosition: '0% 0%' }
 ];
 const pops: P[] = [
-  { id: 'pop-4-standard', name: '4 Standard Pops', price: 99, kind: 'pop', image: menuSprite, imagePosition: '0% 100%' },
-  { id: 'pop-3s-1p', name: '3 Standard + 1 Pistachio', price: 119, kind: 'pop', image: menuSprite, imagePosition: '25% 100%' },
-  { id: 'pop-2s-2p', name: '2 Standard + 2 Pistachio', price: 129, kind: 'pop', image: menuSprite, imagePosition: '50% 100%' },
-  { id: 'pop-4p', name: '4 Pistachio Pops', price: 169, kind: 'pop', image: menuSprite, imagePosition: '100% 100%' }
+  { id: 'pista-kunafa-pops-4', name: 'Pista Kunafa Pops · 4 Pieces', price: 169, kind: 'pop', image: menuSprite, imagePosition: '100% 100%' }
 ];
 const money = (n: number) => '₹' + n.toLocaleString('en-IN');
 function getBusinessDate(date = new Date()) {
@@ -85,6 +82,7 @@ export default function App() {
   const [menuCart, setMenuCart] = useState<L[]>([]);
   const [menuCustomer, setMenuCustomer] = useState('');
   const [menuPhone, setMenuPhone] = useState('');
+  const [menuTakeaway, setMenuTakeaway] = useState(false);
   const [menuBusy, setMenuBusy] = useState(false);
   const [menuConfirmation, setMenuConfirmation] = useState('');
   const [menuReviewOrder, setMenuReviewOrder] = useState('');
@@ -504,7 +502,9 @@ export default function App() {
   }
 
   if (menuMode) {
-    const menuTotal = menuCart.reduce((sum, line) => sum + line.p.price * line.q, 0);
+    const menuSubtotal = menuCart.reduce((sum, line) => sum + line.p.price * line.q, 0);
+    const parcelCharge = menuTakeaway ? 7 : 0;
+    const menuTotal = menuSubtotal + parcelCharge;
     const addMenuItem = (p:P) => setMenuCart(current => {
       const found = current.find(line => line.p.id === p.id);
       return found ? current.map(line => line.p.id === p.id ? {...line,q:line.q+1} : line) : [...current,{p,q:1}];
@@ -516,6 +516,7 @@ export default function App() {
       setMenuBusy(true); setMenuConfirmation('');
       const orderNumber = 'BP-' + Date.now().toString().slice(-7);
       const items = menuCart.map(line => ({id:line.p.id,name:line.p.name,kind:line.p.kind,qty:line.q,unit_price:line.p.price,line_total:line.q*line.p.price}));
+      if (parcelCharge) items.push({id:'takeaway-parcel-charge',name:'Takeaway parcel charge',kind:'charge',qty:1,unit_price:7,line_total:7} as any);
       const {error} = await supabase.from('bunpop_web_orders').insert({order_number:orderNumber,customer_name:menuCustomer.trim(),customer_phone:menuPhone.trim()||null,items,total:menuTotal,status:'new'});
       if (error) setMenuConfirmation('We could not submit your order. Please ask our BunPop team for help.');
       else { window.location.assign('https://g.page/r/CaeLK5WcdvF0EBE/review'); }
@@ -529,11 +530,11 @@ export default function App() {
       <section className="public-menu-section"><div className="public-menu-heading"><span>01</span><div><h2>Cream Buns</h2><p>Our signature cream-filled buns</p></div></div><div className="public-menu-grid">
         {buns.map(p=><article className="public-menu-product" key={p.id}><img src={p.image} alt={p.name}/><div><h3>{p.name}</h3><b>{money(p.price)}</b><button onClick={()=>addMenuItem(p)}>＋ Add</button></div></article>)}
       </div></section>
-      <section className="public-menu-section pops-menu-section"><div className="public-menu-heading"><span>02</span><div><h2>Cream Pops · Combos</h2><p>Crunchy pops with rich cream fillings</p></div></div><div className="public-menu-grid pops-menu-grid">
+      <section className="public-menu-section pops-menu-section"><div className="public-menu-heading"><span>02</span><div><h2>Pista Kunafa Pops</h2><p>Crunchy pops with rich cream fillings</p></div></div><div className="public-menu-grid pops-menu-grid">
         {pops.map(p=><article className="public-menu-product" key={p.id}><div className="public-pop-image" style={{backgroundImage:`url(${p.image})`,backgroundPosition:p.imagePosition}}/><div><h3>{p.name}</h3><b>{money(p.price)}</b><button onClick={()=>addMenuItem(p)}>＋ Add</button></div></article>)}
       </div></section>
       <section className="public-menu-order"><div className="public-menu-heading"><span>03</span><div><h2>Your order</h2><p>{menuCart.reduce((n,l)=>n+l.q,0)} items in your cart</p></div></div>
-        {menuCart.length ? <><div className="public-cart-lines">{menuCart.map(line=><div key={line.p.id}><span>{line.p.name}<small>{money(line.p.price)} each</small></span><div><button onClick={()=>changeMenuQty(line.p.id,-1)}>−</button><b>{line.q}</b><button onClick={()=>changeMenuQty(line.p.id,1)}>＋</button></div><strong>{money(line.p.price*line.q)}</strong></div>)}</div><div className="public-cart-total"><span>Total</span><b>{money(menuTotal)}</b></div>
+        {menuCart.length ? <><div className="public-cart-lines">{menuCart.map(line=><div key={line.p.id}><span>{line.p.name}<small>{money(line.p.price)} each</small></span><div><button onClick={()=>changeMenuQty(line.p.id,-1)}>−</button><b>{line.q}</b><button onClick={()=>changeMenuQty(line.p.id,1)}>＋</button></div><strong>{money(line.p.price*line.q)}</strong></div>)}</div><div className="public-takeaway-choice"><label><input type="checkbox" checked={menuTakeaway} onChange={e=>setMenuTakeaway(e.target.checked)}/> Takeaway / parcel <span>+ ₹7</span></label></div><div className="public-cart-total"><span>Subtotal</span><b>{money(menuSubtotal)}</b></div>{menuTakeaway && <div className="public-cart-total parcel-line"><span>Takeaway parcel charge</span><b>{money(7)}</b></div>}<div className="public-cart-total grand-total"><span>Total</span><b>{money(menuTotal)}</b></div>
           <form className="public-checkout" onSubmit={submitMenuOrder}><label>Your name<input value={menuCustomer} onChange={e=>setMenuCustomer(e.target.value)} required maxLength={80} placeholder="Enter your name"/></label><label>Phone number (optional)<input value={menuPhone} onChange={e=>setMenuPhone(e.target.value)} maxLength={20} inputMode="tel" placeholder="For order updates"/></label><button className="public-submit" disabled={menuBusy}>{menuBusy?'Sending order…':'Place order'}</button></form></> : <p className="public-empty-cart">Add your favourites above to start an order.</p>}
         {menuConfirmation && <div className="public-order-confirmation">{menuConfirmation}</div>}
       </section>
